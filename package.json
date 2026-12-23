@@ -1,0 +1,7 @@
+{
+  "name": "water-level-monitor-simulation",
+  "private": true,
+  "description": "Interactive simulator for the four-level water-level monitor",
+  "scripts": { "bundle": "esbuild web/src/scene3d.js --bundle --minify --format=iife --global-name=Scene3D --outfile=build/scene3d.js" },
+  "devDependencies": { "esbuild": "^0.24.0", "three": "^0.170.0" }
+}
