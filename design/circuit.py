@@ -39,30 +39,29 @@ GMIN = 1e-12                                 # SPICE default junction shunt
 # ---------------------------------------------------------------------------
 STAGES = [
     # id, name,     LED colour, LED part,           probe tip height (mm)
-    (1, "LOW",    "red",    "LED 5 mm red",    40.0),
-    (2, "MEDIUM", "yellow", "LED 5 mm yellow", 90.0),
+    (1, "LOW",    "green",  "LED 5 mm green",  40.0),
+    (2, "MEDIUM", "green",  "LED 5 mm green",  90.0),
     (3, "HIGH",   "green",  "LED 5 mm green",  140.0),
-    (4, "FULL",   "blue",   "LED 5 mm blue",   180.0),
+    (4, "FULL",   "green",  "LED 5 mm green",  180.0),
 ]
 
 VALUES = {
-    "V_BAT": 9.0,         # PP3 alkaline, nominal EMF (V)
-    "R_BAT": 1.5,         # PP3 internal resistance, fresh (ohm)
-    "R_B": 22e3,          # base resistor (ohm)            PDF range 10-47 k
-    "R_PD": 47e3,         # base pull-down (ohm)           PDF value 100 k, see report
-    "R_LED": 1.2e3,       # LED series resistor (ohm)      PDF value 1.2 k
-    "R_BZ": 390.0,        # active buzzer, equivalent load at 9 V (~23 mA)
+    "V_BAT": 9.0,         # 9V battery, nominal EMF
+    "R_BAT": 1.5,         # battery internal resistance
+    "R_B": 47e3,          # base resistor (47 kOhm)
+    "R_PD": 100e3,        # base pull-down (100 kOhm)
+    "R_LED": 1.2e3,       # LED series resistor (1.2 kOhm)
+    "R_BZ": 390.0,        # active buzzer load
 }
 
-# Gummel-Poon DC parameters of the BC547B (Philips/NXP model card).
-# Charge-storage parameters are irrelevant for the quasi-static analysis.
+# 2N3904 NPN transistor model (TO-92 package)
 BJT_MODEL = {
-    "name": "BC547B",
-    "IS": 2.39e-14, "NF": 1.008, "ISE": 3.545e-15, "NE": 1.541,
-    "BF": 294.3, "IKF": 0.1357, "VAF": 63.2,
-    "NR": 1.004, "ISC": 6.272e-14, "NC": 1.243, "BR": 7.946,
-    "IKR": 0.1144, "VAR": 25.9,
-    "RB": 1.0, "RE": 0.4683, "RC": 0.85,
+    "name": "2N3904",
+    "IS": 3.295e-14, "NF": 1.0, "ISE": 1.0e-14, "NE": 1.0,
+    "BF": 180.0, "IKF": 0.0, "VAF": 100.0,
+    "NR": 1.0, "ISC": 0, "NC": 2.0, "BR": 3.0,
+    "IKR": 0, "VAR": 24.0,
+    "RB": 1.0, "RE": 0.0, "RC": 1.0,
 }
 
 # LED diode models: fitted to a forward voltage at 5 mA (typical datasheet
