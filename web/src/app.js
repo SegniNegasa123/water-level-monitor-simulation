@@ -15,22 +15,20 @@
 
   // LED colours: dome when dark, emitted light when lit
   const LEDC = {
-    red: { off: "#5b2220", on: "#ff4436", ink: "#c62828" },
-    yellow: { off: "#5d4d18", on: "#ffd23f", ink: "#b8860b" },
-    green: { off: "#21482b", on: "#3ddc6a", ink: "#2e7d32" },
-    blue: { off: "#1d2c55", on: "#4d8dff", ink: "#1f4fbf" },
+    green: { off: "#4F8A62", on: "#35DB6B" },
+    blue: { off: "#4A66B0", on: "#5C9BFF" },
   };
-  const WIRE = { LOW: "#e8822a", MEDIUM: "#3a9a4a", HIGH: "#d9b31c", FULL: "#7d4fb3", COM: "#d23a2f" };
+  const WIRE = { LOW: "#2C62B8", MEDIUM: "#2B8A4B", HIGH: "#E8A15F", FULL: "#D9581B", COM: "#7A3B1C" };
 
   // ---- state ---------------------------------------------------------------
   const tank = CFG.tank;
   const AREA = Math.PI * Math.pow(tank.diameter_mm / 2000, 2);   // m^2
   const ORIFICE = Math.PI * Math.pow(0.002, 2);                   // 4 mm outlet
   const S = {
-    t: 0, level: 0, running: true, speed: 5,
-    pump: true, qin: 1.0, valve: 0,
+    t: 0, level: 0, running: true, speed: 8,          // tank time runs 8 times faster than real time
+    pump: false, qin: 1.0, valve: 0,
     sigma: CFG.sigma_default, vbat: CFG.values.V_BAT, film: false, foul: false,
-    sound: true, view: "sim",
+    sound: false, view: "sim",
   };
   let sol = null, rw = [0, 0, 0, 0], qout = 0, spilling = false;
 
@@ -65,7 +63,7 @@
     const leak = S.film ? CFG.r_leak_film : CFG.r_leak_dry;
     rw = STAGES.map((st) => probeResistance(CFG, S.level, st.tip_mm, S.sigma,
       S.foul && st.id === 4 ? 2e5 : 0, leak));
-    // a PP3's internal resistance rises as it discharges
+    // the supply's internal resistance rises as its voltage falls
     const rbat = CFG.values.R_BAT + Math.max(0, 9.0 - S.vbat) * 2.2;
     sol = eng.solve({ rw: rw, vbat: S.vbat, rbat: rbat });
     sol.rbat = rbat;
@@ -76,104 +74,70 @@
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
   // ========================================================================
-  //  3D bench (Simulator section)
+  //  3D view
   // ========================================================================
   let scene3d = null;
   const LBL = {};
+  const LABEL = { LOW: "Low", MEDIUM: "Medium", HIGH: "High", FULL: "Full" };
   function build3D() {
     try {
       scene3d = window.Scene3D.create($("three"), CFG, {
         preserve: !!window.__PRESERVE__,
-        onLevel: (y) => { S.level = Math.max(0, Math.min(tank.overflow_mm, y)); },
-        onHover: (k, ev) => show3dTip(k, ev),
-        onPick: (k, ev) => show3dTip(k, ev, true),
+        onLevel: (y) => setLevel(y),
+        onHover: showTip,
+        inset: () => [S.view === "data" && innerWidth > 760 ? 350 : 0, innerWidth > 760 ? 64 : 100, innerWidth > 760 ? 96 : 130],
       });
     } catch (e) {
-      scene3d = null;
       $("noGl").hidden = false;
       return;
     }
-    const lab = $("labels");
     for (const st of STAGES) {
       const el = document.createElement("div");
       el.className = "lab";
       el.style.setProperty("--c", LEDC[st.colour].on);
-      el.textContent = `${NAMES[st.name]} · ${st.tip_mm} mm`;
-      lab.appendChild(el);
-      LBL["tip" + st.id] = el;
+      el.textContent = LABEL[st.name];
+      $("labels").appendChild(el);
+      LBL[st.id] = el;
     }
-    const lv = document.createElement("div");
-    lv.className = "lab lvlab";
-    lab.appendChild(lv);
-    LBL.level = lv;
-    $("camv").querySelectorAll("button").forEach((b) => {
-      b.onclick = () => {
-        scene3d.view(b.dataset.cam);
-        $("camv").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-      };
-    });
   }
-  let tipKey = null, tipPinned = false;
+  let tipKey = null;
+  const TIP = {
+    probe: (i, d) => i ? [`${LABEL[STAGES[i - 1].name]} probe`, S.level >= STAGES[i - 1].tip_mm ? fI(d["i_w" + i]) : "dry"] : ["Common probe", fI(d.i_w1 + d.i_w2 + d.i_w3 + d.i_w4)],
+    led: (i, d) => [`${LABEL[STAGES[i - 1].name]} LED`, fI(d["i_led" + i])],
+    q: (i, d) => [`2N3904 · Q${i}`, d["i_c" + i] > 1e-4 ? "on" : "off"],
+    rb: () => ["Base resistor", "10 kΩ"], rpd: () => ["Pull-down resistor", "100 kΩ"],
+    rl: () => ["LED resistor", "330 Ω"], rs: () => ["Common-probe resistor", "330 Ω"],
+    buzzer: (i, d) => ["Buzzer", d.v_bz > BZ_ON ? "sounding" : "silent"],
+    battery: () => ["Supply", fV(sol.v.vcc)],
+  };
   function tipHtml(k) {
-    if (!k || !sol) return "";
-    const d = sol.d;
-    const [kind, n] = k.split(":"), i = +n;
-    const st = STAGES[i - 1];
-    if (kind === "tank") return `<b>Tank</b><br>level ${S.level.toFixed(1)} mm · ${Math.round(S.level / 2)} %<br>drag up or down to set the level`;
-    if (kind === "probe" && i === 0) return `<b>Common probe P0</b><br>+9 V through 330 Ω · bare along the floor<br>total probe current ${fI(d.i_w1 + d.i_w2 + d.i_w3 + d.i_w4)}`;
-    if (kind === "probe") return `<b>Probe P${i} · ${st.name}</b><br>tip at ${st.tip_mm} mm · ${S.level >= st.tip_mm ? "wet" : "dry"}<br>water path ${fR(rw[i - 1])} · ${fI(d["i_w" + i])}`;
-    if (kind === "led") return `<b>D${i} · ${st.colour} LED</b><br>I<sub>LED</sub> ${fI(d["i_led" + i])} · ${d["i_led" + i] >= LED_ON ? "ON" : "OFF"}`;
-    if (kind === "q") return `<b>Q${i} · 2N3904</b><br>I<sub>B</sub> ${fI(d["i_b" + i])} · I<sub>C</sub> ${fI(d["i_c" + i])}<br>V<sub>CE</sub> ${fV(d["v_ce" + i])}`;
-    if (kind === "rb" || kind === "rpd") return `<b>${kind === "rb" ? "R<sub>B</sub>" : "R<sub>PD</sub>"}${i} · ${kind === "rb" ? "10 kΩ" : "100 kΩ"}</b><br>${kind === "rb" ? "base resistor" : "base pull-down"}`;
-    if (kind === "buzzer") return `<b>BZ1 · active buzzer</b><br>${fV(d.v_bz)} · ${d.v_bz > BZ_ON ? "sounding" : "silent"}`;
-    if (kind === "battery") return `<b>BT1 · 9 V PP3</b><br>EMF ${S.vbat.toFixed(1)} V · terminal ${fV(sol.v.vcc)}<br>current ${fI(d.i_bat)}`;
-    if (kind === "pump") return `<b>Inlet pump</b><br>${S.pump ? S.qin.toFixed(2) + " L/min" : "off"} · click to toggle`;
-    if (kind === "valve") return `<b>Outlet valve</b><br>${S.valve ? Math.round(S.valve * 100) + " % open" : "closed"} · click to cycle`;
-    return "";
+    const [kind, n] = k.split(":"), r = TIP[kind](+n, sol.d);
+    return `<b>${r[0]}</b><br>${r[1]}`;
   }
-  function show3dTip(k, ev, click) {
-    if (click && k === "pump") { $("pump").click(); }
-    if (click && k === "valve") { const v = $("valve"); v.value = S.valve >= 1 ? 0 : Math.min(100, Math.round(S.valve * 100) + 25); v.oninput(); }
+  function showTip(k, ev) {
     const tip = $("tip3");
-    if (click) tipPinned = !!k && k !== "tank";
-    if (!k) { if (!tipPinned) { tip.hidden = true; tipKey = null; } return; }
-    if (tipPinned && !click) return;
-    tipKey = k;
-    tip.innerHTML = tipHtml(k);
-    tip.hidden = false;
-    const r = $("v-sim").getBoundingClientRect();
-    let x = ev.clientX - r.left + 16, y = ev.clientY - r.top + 16;
-    if (x + tip.offsetWidth > r.width - 8) x = ev.clientX - r.left - tip.offsetWidth - 12;
-    if (y + tip.offsetHeight > r.height - 8) y = ev.clientY - r.top - tip.offsetHeight - 12;
-    tip.style.left = x + "px"; tip.style.top = y + "px";
+    tipKey = k && k !== "tank" ? k : null;
+    tip.hidden = !tipKey;
+    if (!tipKey) return;
+    tip.innerHTML = tipHtml(tipKey);
+    tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, ev.clientX + 16) + "px";
+    tip.style.top = Math.min(innerHeight - tip.offsetHeight - 8, ev.clientY + 16) + "px";
   }
   function draw3D(dt) {
     if (!scene3d) return;
     const d = sol.d;
     scene3d.update({
-      level: S.level, sigma: S.sigma, pump: S.pump, qin: S.qin, valve: S.valve, qout, spilling,
-      led: STAGES.map((st) => Math.min(1, d["i_led" + st.id] / 5e-3)), bz: d.v_bz > BZ_ON,
-    }, S.running ? dt : 0);
-    const a = scene3d.anchors(S.level);
+      level: S.level, sigma: S.sigma, moving: S.pump || S.valve > 0,
+      led: STAGES.map((st) => Math.min(1.1, d["i_led" + st.id] / 18e-3)),
+    }, dt);
+    const a = scene3d.anchors();
     for (const st of STAGES) {
-      const el = LBL["tip" + st.id], p = a["tip" + st.id];
-      el.style.left = p.x + "px"; el.style.top = p.y + "px";
-      el.classList.toggle("on", S.level >= st.tip_mm);
+      const el = LBL[st.id];
+      el.style.left = a[st.id].x + "px"; el.style.top = a[st.id].y + "px";
+      el.classList.toggle("on", d["i_led" + st.id] >= LED_ON);
     }
-    const p = a.level;
-    LBL.level.style.left = (p.x - 8) + "px"; LBL.level.style.top = p.y + "px";
-    LBL.level.textContent = S.level.toFixed(0) + " mm";
-    LBL.level.style.display = S.level > 2 ? "" : "none";
-    if (tipKey && !$("tip3").hidden) $("tip3").innerHTML = tipHtml(tipKey);
+    if (tipKey) $("tip3").innerHTML = tipHtml(tipKey);
   }
-  function drawLevel() {
-    $("lvlMm").textContent = S.level.toFixed(1);
-    $("lvlPct").textContent = Math.round(S.level / 2) + " %";
-    const L = $("lvl");
-    if (document.activeElement !== L) L.value = S.level.toFixed(1);
-    fillRange(L);
-  }
-  const fillRange = (el) => el.style.setProperty("--p", (100 * (el.value - el.min) / (el.max - el.min)).toFixed(1) + "%");
 
   // ========================================================================
   //  Schematic
@@ -243,11 +207,8 @@
     svg.classList.add("sch");
     flows.length = 0;
     flowLayer = "";
-    let s = `<defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
-      <circle cx="10" cy="10" r=".8" fill="#d4d7dc"/></pattern>
-      <radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
-    s += `<rect width="880" height="720" fill="url(#dots)"/>`;
-    s += `<rect x="8" y="8" width="864" height="704" fill="none" stroke="#c9cdd3" stroke-width="1"/>`;
+    let s = `<defs><radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+    s += `<rect width="880" height="720" fill="var(--sheet)"/>`;
     s += "<!--FLOWS-->";
 
     // ---- tank block
@@ -271,7 +232,7 @@
       // electrode inside the tank and its lead
       s += `<path id="sEl${i}" d="M150 ${Y} H176" stroke="#8b939e" stroke-width="4" stroke-linecap="round"/>`;
       s += `<path d="M176 ${Y} H${bx1}" stroke="var(--ink)" stroke-width="2.4"/>`;
-      s += `<text class="ref" x="${bx0 + 8}" y="${Y + 4}" fill="${LEDC[st.colour].ink}">P${i}</text>`;
+      s += `<text class="ref" x="${bx0 + 8}" y="${Y + 4}">P${i}</text>`;
       s += `<text class="val" x="${bx0 + 26}" y="${Y + 4}">${NAMES[st.name]}</text>`;
       s += `<text class="live" id="sRw${i}" x="${bx1 - 8}" y="${Y - 8}" text-anchor="end"></text>`;
       s += flow("i_w" + i, [[200, 590], [163, Y]], "wet");
@@ -324,20 +285,8 @@
     s += `<path class="w" d="M${bx - 14} ${bt} h28" stroke-width="2.2"/><path class="w" d="M${bx - 8} ${bt + 7} h16" stroke-width="3.2"/>`;
     s += wire("GND", [[bx, bt + 7], [bx, 672]]);
     s += ground(bx, 672);
-    s += `<text class="ref" x="${bx + 22}" y="${bt + 2}">BT1</text><text class="val" x="${bx + 22}" y="${bt + 15}">9 V PP3</text>`;
+    s += `<text class="ref" x="${bx + 22}" y="${bt + 2}">BT1</text><text class="val" x="${bx + 22}" y="${bt + 15}">9 V DC</text>`;
     s += `<text class="live" id="sVcc" x="${bx + 22}" y="${bt + 28}"></text>`;
-    // ---- title block
-    const tx = 540, ty = 634;
-    s += `<g class="tb"><rect x="${tx}" y="${ty}" width="324" height="72" fill="var(--sheet)" stroke="#9aa1ab"/>
-      <line x1="${tx}" x2="${tx + 324}" y1="${ty + 26}" y2="${ty + 26}" stroke="#c9cdd3"/>
-      <line x1="${tx}" x2="${tx + 324}" y1="${ty + 49}" y2="${ty + 49}" stroke="#c9cdd3"/>
-      <line x1="${tx + 254}" x2="${tx + 254}" y1="${ty}" y2="${ty + 72}" stroke="#c9cdd3"/>
-      <text class="t1" x="${tx + 10}" y="${ty + 18}">WATER-LEVEL MONITOR</text>
-      <text x="${tx + 10}" y="${ty + 41}">Shaggar Institute of Technology · Electrical Eng.</text>
-      <text x="${tx + 10}" y="${ty + 64}">Group 8 · 4-level probe indicator · 9 V</text>
-      <text x="${tx + 264}" y="${ty + 18}">REV A</text>
-      <text x="${tx + 264}" y="${ty + 41}">2026-12</text>
-      <text x="${tx + 264}" y="${ty + 64}">SHEET 1/1</text></g>`;
     s = s.replace("<!--FLOWS-->", `<g>${flowLayer}</g>`);
     svg.innerHTML = s;
     svg.querySelectorAll(".flow").forEach((el) => { flows[+el.dataset.flow].el = el; });
@@ -367,7 +316,7 @@
       el.setAttribute("fill", on > 0.02 ? LEDC[st.colour].on : "var(--sheet)");
       el.setAttribute("fill-opacity", on > 0.02 ? 0.25 + 0.75 * on : 1);
     }
-    $("sBz").setAttribute("fill", d.v_bz > BZ_ON ? "#f0b429" : "var(--sheet)");
+    $("sBz").setAttribute("fill", d.v_bz > BZ_ON ? "#F15A25" : "var(--sheet)");
     $("sVcc").textContent = fV(v.vcc);
     // moving dots: speed follows the logarithm of the branch current
     for (let k = 0; k < flows.length; k++) {
@@ -397,7 +346,7 @@
       if (m[1] === "C") lines.push(`I_C ${fI(d["i_c" + i])}`);
       if (m[1] === "A") lines.push(`I_LED ${fI(d["i_led" + i])}`);
     }
-    if (net === "VCC") lines.push(`battery ${fI(d.i_bat)}`);
+    if (net === "VCC") lines.push(`supply ${fI(d.i_bat)}`);
     return lines.join("<br>");
   }
   function attachProbe(svg) {
@@ -417,7 +366,7 @@
   }
 
   // ========================================================================
-  //  Breadboard (assembly view: 830 tie-point board, probe harness, tank)
+  //  Wiring (830 tie-point board, probe leads, water container)
   // ========================================================================
   const BB = { p: 13, x0: 46 };
   const ROWY = { "T+": 308, "T-": 321, a: 350, b: 363, c: 376, d: 389, e: 402,
@@ -425,7 +374,6 @@
   const bx = (c) => BB.x0 + (c - 1) * BB.p;
   const railOk = (c) => c >= 2 && c <= 62 && (c - 2) % 6 < 5;
   const BAND = ["#111", "#7b4a24", "#d32f2f", "#f57c00", "#f2c500", "#2e7d32", "#1f4fbf", "#7b3fb3", "#888", "#f5f5f5"];
-  const BAND_NAME = ["black", "brown", "red", "orange", "yellow", "green", "blue", "violet", "grey", "white"];
   function bandIdx(ohm) {
     const e = Math.floor(Math.log10(ohm) + 1e-9) - 1;
     const sig = Math.round(ohm / Math.pow(10, e));
@@ -464,7 +412,7 @@
       `<path d="${d}" stroke="${col}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   }
   const end = (x, y) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#b8bec5"/>`;
-  const WCOL = { black: "#2a2d31", red: "#d23a2f", white: "#f4f4f2" };
+  const WCOL = { black: "#2a2d31", red: "#b7261e", white: "#f4f4f2", blue: "#1E4FA3", green: "#1D7A43" };
 
   function buildBreadboard() {
     const svg = $("bbSvg"), bb = CFG.breadboard;
@@ -475,7 +423,7 @@
     s += `<rect x="24" y="414" width="852" height="12" fill="#ececE8"/>`;
     for (const [y, c] of [[299, "#d23a2f"], [330, "#1f4fbf"], [510, "#d23a2f"], [541, "#1f4fbf"]])
       s += `<line x1="40" x2="860" y1="${y}" y2="${y}" stroke="${c}" stroke-width="1.2" opacity=".75"/>`;
-    s += `<g font-size="9" fill="#9aa0a7" font-family="var(--mono)">`;
+    s += `<g font-size="9" fill="#9aa0a7" font-family="var(--ui)">`;
     for (const r of "abcdefghij")
       s += `<text x="34" y="${ROWY[r] + 3}" text-anchor="middle">${r}</text><text x="866" y="${ROWY[r] + 3}" text-anchor="middle">${r}</text>`;
     for (let c = 1; c <= 63; c++) if (c === 1 || c % 5 === 0)
@@ -520,7 +468,8 @@
     for (const st of STAGES) {
       const [x, y] = L["Q" + st.id + ".B"];
       s += `<path d="M${x - 12.5} ${y + 4} A12.5 12.5 0 0 1 ${x + 12.5} ${y + 4} Z" fill="#26292e" stroke="#111" stroke-width=".6"/>`;
-      s += `<text x="${x}" y="${y + 1.5}" text-anchor="middle" font-size="6.5" font-weight="600" fill="#c9ced4" font-family="var(--mono)">Q${st.id}</text>`;
+      s += `<text x="${x + 16}" y="${y - 3}" style="font-size:9px;font-weight:600">Q${st.id}</text>`;
+      ["E", "B", "C"].forEach((n, k) => { s += `<text x="${x + (k - 1) * 7.6}" y="${y + 2}" text-anchor="middle" style="font-size:6.5px;font-weight:600;fill:#fff">${n}</text>`; });
     }
     // LEDs
     for (const st of STAGES) {
@@ -535,35 +484,17 @@
     // buzzer (12 mm, 7.6 mm pin pitch)
     {
       const [xm, y] = L["BZ1.-"], [xp] = L["BZ1.+"], x = (xm + xp) / 2;
-      s += `<circle id="bBzRing" cx="${x}" cy="${y}" r="24" fill="none" stroke="#f0b429" stroke-width="2" opacity="0"/>`;
+      s += `<circle id="bBzRing" cx="${x}" cy="${y}" r="24" fill="none" stroke="#F15A25" stroke-width="2" opacity="0"/>`;
       s += `<circle cx="${x}" cy="${y}" r="20" fill="#1f2226" stroke="#0e0f11"/>`;
       s += `<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="#33373d"/>`;
       s += `<circle cx="${x}" cy="${y}" r="3.2" fill="#0b0c0e"/>`;
       s += `<text x="${xp - 4}" y="${y - 9}" font-size="8" fill="#9aa0a7">+</text>`;
     }
     s += `</g>`;
-    // 9 V battery lying on the bench, snap wires to the top rails
-    s += `<g transform="translate(70 168)">
-      <rect x="0" y="0" width="128" height="58" rx="5" fill="#2b2f35"/>
-      <rect x="0" y="0" width="34" height="58" rx="5" fill="#3a3f46"/><rect x="24" y="0" width="10" height="58" fill="#3a3f46"/>
-      <rect x="-11" y="8" width="12" height="15" rx="2" fill="#b7bcc2"/><rect x="-10" y="34" width="11" height="17" rx="2" fill="#b7bcc2"/>
-      <text x="80" y="36" text-anchor="middle" font-size="20" font-weight="700" fill="#e6e8eb" font-family="var(--sans)">9V</text>
-      <text x="80" y="50" text-anchor="middle" font-size="7" fill="#9aa0a7" font-family="var(--mono)">PP3 ALKALINE</text></g>`;
-    s += bbWire(rounded([[60, 184], [48, 184], [48, 250], ...[L["BT1.+"]]], 10), WCOL.red);
-    s += bbWire(rounded([[61, 211], [54, 211], [54, 262], [L["BT1.-"][0] + 8, 262], L["BT1.-"]], 8), WCOL.black);
-    s += end(...L["BT1.+"]) + end(...L["BT1.-"]);
-    s += `<text class="live" id="bVcc" x="134" y="244" text-anchor="middle"></text>`;
-    // assembly notes
-    const bi = (ohm) => bandIdx(ohm).map((k) => BAND_NAME[k]).join("–") + "–gold";
-    s += `<g font-size="10.5" fill="#4b5563" font-family="var(--sans)">
-      <text x="250" y="60" font-weight="600" fill="#1b1f24" font-size="11.5">Assembly</text>
-      <text x="250" y="80">Q1–Q4  2N3904, flat face toward you: E · B · C (left to right)</text>
-      <text x="250" y="98">RB1–RB4  ${V.R_B / 1e3} kΩ  ${bi(V.R_B)}</text>
-      <text x="250" y="116">RPD1–RPD4  ${V.R_PD / 1e3} kΩ  ${bi(V.R_PD)}</text>
-      <text x="250" y="134">RL1–RL4, RS  ${V.R_LED} Ω  ${bi(V.R_LED)}</text>
-      <text x="250" y="152">LED long leg (anode) toward the resistor RL</text>
-      <text x="250" y="170">Probe leads: <tspan fill="${WIRE.COM}">COM</tspan> · <tspan fill="${WIRE.LOW}">LOW</tspan> · <tspan fill="${WIRE.MEDIUM}">MED</tspan> · <tspan fill="#a8870f">HIGH</tspan> · <tspan fill="${WIRE.FULL}">FULL</tspan></text>
-      <text x="250" y="188">Battery-powered only: never connect to mains or the pump</text></g>`;
+    // 9 V supply leads
+    s += bbWire(`M${L["BT1.+"][0]} 96 V${L["BT1.+"][1]}`, WCOL.blue) + end(...L["BT1.+"]);
+    s += bbWire(rounded([[L["BT1.-"][0] + 30, 96], [L["BT1.-"][0] + 30, 270], [L["BT1.-"][0] + 6.5, 270], [L["BT1.-"][0] + 6.5, L["BT1.-"][1]], L["BT1.-"]], 5), WCOL.green) + end(...L["BT1.-"]);
+    s += `<text x="${L["BT1.+"][0]}" y="84" text-anchor="middle" class="ref" font-size="13">+9 V</text><text x="${L["BT1.-"][0] + 34}" y="84" text-anchor="middle" class="ref" font-size="13">0 V</text>`;
     // tank and probe harness
     const top = bY(205);
     s += `<rect id="bWater" x="${BT.x0}" width="${BT.x1 - BT.x0}" y="${BT.floor}" height="0" fill="var(--water)" opacity=".9"/>`;
@@ -607,230 +538,82 @@
     const y = bY(Math.min(S.level, 205));
     $("bWater").setAttribute("y", y);
     $("bWater").setAttribute("height", Math.max(0, BT.floor - y));
-    $("bVcc").textContent = fV(sol.v.vcc);
   }
 
   // ========================================================================
-  //  Indicator panel, measurements, supply
+  //  Controls and readings
   // ========================================================================
-  function buildPanel() {
-    let s = `<div class="leds">`;
-    for (const st of [...STAGES].reverse()) {
-      const c = LEDC[st.colour];
-      s += `<div class="led"><span class="dome" id="fLed${st.id}" style="--off:${c.off};--on:${c.on}"><i></i></span>${st.name}<em id="fI${st.id}"></em></div>`;
-    }
-    s += `</div><div class="bz"><div class="grille" id="fBz"></div><span id="fBzTxt">ALARM</span></div>`;
-    $("front").innerHTML = s;
-    const dot = (st) => `<i style="background:${LEDC[st.colour].on}"></i>${NAMES[st.name]}`;
-    $("meas").querySelector("tbody").innerHTML = STAGES.map((st) =>
-      `<tr><td>${dot(st)}</td><td id="mR${st.id}"></td><td id="mL${st.id}"></td><td id="mV${st.id}"></td><td class="mode" id="mM${st.id}"></td></tr>`).join("");
-    $("meas2").querySelector("tbody").innerHTML = STAGES.map((st) =>
-      `<tr><td>${dot(st)}</td><td id="nB${st.id}"></td><td id="nC${st.id}"></td><td id="nV${st.id}"></td><td class="mode" id="nM${st.id}"></td></tr>`).join("");
-    $("supply").innerHTML = `<div><dt>Supply</dt><dd id="sV"></dd></div><div><dt>Current</dt><dd id="sI"></dd></div><div><dt>Battery life</dt><dd id="sL"></dd></div>`;
-    $("rwBars").innerHTML = STAGES.map((st) =>
-      `<div class="rwb"><b style="color:${LEDC[st.colour].on}">${NAMES[st.name]}</b><span class="tr"><i id="rb${st.id}" style="background:${LEDC[st.colour].on}"></i></span><span id="rv${st.id}"></span></div>`).join("");
+  const fillRange = (el) => el.style.setProperty("--p", (100 * (el.value - el.min) / (el.max - el.min)).toFixed(1) + "%");
+  function setFlow(mode) {                                  // "fill", "drain" or null
+    S.pump = mode === "fill"; S.valve = mode === "drain" ? 1 : 0;
+    $("btnFill").textContent = S.pump ? "Stop" : "Fill";
+    $("btnDrain").textContent = S.valve ? "Stop" : "Drain";
   }
-
-  function drawPanel() {
-    const d = sol.d;
-    let nOn = 0;
-    for (const st of STAGES) {
-      const i = st.id, a = d["i_led" + i], on = Math.min(1, a / 5e-3);
-      const el = $("fLed" + i);
-      el.style.setProperty("--lit", on < 0.01 ? 0 : (0.3 + 0.7 * on).toFixed(3));
-      el.style.setProperty("--glow", (0.85 * on).toFixed(3));
-      $("fI" + i).textContent = a >= 1e-4 ? (a * 1e3).toFixed(1) + " mA" : "";
-      if (a >= LED_ON) nOn++;
-    }
-    const bz = d.v_bz > BZ_ON;
-    $("fBz").classList.toggle("on", bz);
-    $("fBzTxt").classList.toggle("on", bz);
-    const st = $("sysState");
-    st.textContent = bz ? "FULL · alarm" : ["Below LOW probe", "LOW", "MEDIUM", "HIGH", "FULL"][nOn];
-    st.classList.toggle("alarm", bz);
+  function setLevel(y) { setFlow(null); S.level = Math.max(0, Math.min(tank.overflow_mm, y)); }
+  function drawDock() {
+    if (S.pump && S.level >= 188 || S.valve && S.level < 0.3) setFlow(null);
+    const L = $("lvl");
+    if (document.activeElement !== L || S.pump || S.valve) L.value = S.level.toFixed(1);
+    fillRange(L);
+    $("lvlMm").textContent = Math.round(S.level) + " mm";
   }
-
+  function buildReadings() {
+    $("meas").querySelector("tbody").innerHTML = [...STAGES].reverse().map((st) =>
+      `<tr style="--c:${LEDC[st.colour].on}"><td><i id="mD${st.id}"></i>${LABEL[st.name]}</td><td id="mL${st.id}"></td><td id="mV${st.id}"></td><td id="mR${st.id}"></td></tr>`).join("");
+  }
   let lastTable = -1;
-  const modeOf = (ic, vce) => (ic < 1e-6 ? "OFF" : vce < 0.2 ? "SAT" : "ACT");
-  function setMode(el, mode) { el.textContent = mode; el.className = "mode " + (mode === "SAT" ? "sat" : mode === "ACT" ? "act" : ""); }
-  function drawTable(now) {
+  function drawReadings(now) {
     if (now - lastTable < 120) return;
     lastTable = now;
     const d = sol.d;
     for (const st of STAGES) {
-      const i = st.id, ic = d["i_c" + i], vce = d["v_ce" + i], mode = modeOf(ic, vce);
-      if (S.view === "sim") {
-        $("mR" + i).textContent = fR(rw[i - 1]);
-        $("mL" + i).textContent = fI(d["i_led" + i]);
-        $("mV" + i).textContent = vce.toFixed(2);
-        setMode($("mM" + i), mode);
-      } else if (S.view === "circuit") {
-        $("nB" + i).textContent = fI(d["i_b" + i]);
-        $("nC" + i).textContent = fI(ic);
-        $("nV" + i).textContent = vce.toFixed(2);
-        setMode($("nM" + i), mode);
-        // log scale 100 Ω .. 1 GΩ, shorter bar = lower resistance (better contact)
-        const r = rw[i - 1], f = Math.max(0, Math.min(1, (Math.log10(r) - 2) / 7));
-        $("rb" + i).style.width = (100 * (1 - f)).toFixed(1) + "%";
-        $("rv" + i).textContent = fR(r);
-      }
+      const i = st.id, on = d["i_led" + i] >= LED_ON;
+      $("mD" + i).classList.toggle("on", on);
+      $("mL" + i).textContent = (d["i_led" + i] * 1e3).toFixed(1) + " mA";
+      $("mV" + i).textContent = d["v_ce" + i].toFixed(2) + " V";
+      $("mR" + i).textContent = S.level >= st.tip_mm ? fR(rw[i - 1]) : "dry";
     }
-    const ib = d.i_bat;
-    $("sV").innerHTML = sol.v.vcc.toFixed(2) + " <small>V</small>";
-    $("sI").innerHTML = (ib * 1e3).toFixed(ib < 0.01 ? 3 : 1) + " <small>mA</small>";
-    const h = 550 / Math.max(ib * 1e3, 1e-9);
-    $("sL").innerHTML = ib < 1e-6 ? "idle" : h > 999 ? ">999 <small>h</small>" : h.toFixed(h < 10 ? 1 : 0) + " <small>h</small>";
+    $("sV").textContent = sol.v.vcc.toFixed(2) + " V";
+    $("sI").textContent = (d.i_bat * 1e3).toFixed(1) + " mA";
+    $("sB").textContent = d.v_bz > BZ_ON ? "On" : "Off";
   }
 
-  // ========================================================================
-  //  Recorder: level trace and indicator lanes
-  // ========================================================================
-  const REC = { span: 180, dt: 0.25, buf: [], last: -1 };
-  function record() {
-    if (S.t - REC.last < REC.dt) return;
-    REC.last = S.t;
-    const d = sol.d;
-    REC.buf.push({ t: S.t, h: S.level, led: STAGES.map((st) => d["i_led" + st.id]), bz: d.v_bz });
-    while (REC.buf.length && REC.buf[0].t < S.t - REC.span - 5) REC.buf.shift();
+  const ICON = {
+    snd: `<svg viewBox="0 0 20 20"><path d="M3 8v4h3l4 3.5v-11L6 8zM13 7.5a3.5 3.5 0 0 1 0 5M15.2 5a7 7 0 0 1 0 10"/></svg>`,
+    mute: `<svg viewBox="0 0 20 20"><path d="M3 8v4h3l4 3.5v-11L6 8zM13.5 8l4 4M17.5 8l-4 4"/></svg>`,
+  };
+  const VIEWS = ["sim", "circuit", "build", "data"];
+  function setView(v) {
+    if (!VIEWS.includes(v)) v = "sim";
+    S.view = v;
+    document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === v));
+    for (const x of VIEWS.slice(1)) $("v-" + x).hidden = x !== v;
+    showTip(null);
+    history.replaceState(null, "", v === "sim" ? location.pathname + location.search : "#" + v);
+    lastTable = -1;
+    if (scene3d) scene3d.reframe();
   }
-  function buildLegend() {
-    let s = `<span><i style="background:#38bdf8"></i>Level</span>`;
-    for (const st of STAGES) s += `<span><i style="background:${LEDC[st.colour].on}"></i>${NAMES[st.name]}</span>`;
-    s += `<span><i style="background:#fbbf24"></i>Buzzer</span>`;
-    $("legend").innerHTML = s;
+  function bindControls() {
+    $("btnFill").onclick = () => setFlow(S.pump ? null : "fill");
+    $("btnDrain").onclick = () => setFlow(S.valve ? null : "drain");
+    $("lvl").oninput = (e) => setLevel(+e.target.value);
+    let near = false;
+    $("btnCam").onclick = () => { near = !near; if (scene3d) scene3d.view(near ? "board" : "device"); setView("sim"); $("btnCam").title = near ? "Show the whole device" : "Zoom to the board"; };
+    const sound = () => { $("btnSound").innerHTML = S.sound ? ICON.snd : ICON.mute; $("btnSound").setAttribute("aria-pressed", S.sound); };
+    $("btnSound").onclick = () => { S.sound = !S.sound; ensureAudio(); sound(); };
+    sound();
+    const vb = $("vbat");
+    vb.oninput = () => { S.vbat = +vb.value; fillRange(vb); $("vbatOut").textContent = S.vbat.toFixed(1) + " V"; };
+    vb.oninput();
+    const wb = $("water");
+    wb.innerHTML = CFG.water_presets.map((w) => `<button data-s="${w.sigma}" title="${w.sigma} µS/cm">${w.label}</button>`).join("");
+    const mark = () => wb.querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.s === S.sigma));
+    wb.onclick = (e) => { if (e.target.dataset.s) { S.sigma = +e.target.dataset.s; mark(); } };
+    mark();
+    document.querySelectorAll("nav button").forEach((b) => { b.onclick = () => setView(S.view === b.dataset.view ? "sim" : b.dataset.view); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") setView("sim"); });
+    window.addEventListener("hashchange", () => setView(location.hash.slice(1)));
   }
-  function drawScope() {
-    const cv = $("scope"), dpr = window.devicePixelRatio || 1;
-    const W = cv.clientWidth, H = cv.clientHeight;
-    if (!W || !H) return;
-    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    }
-    const g = cv.getContext("2d");
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, W, H);
-    const L = 50, R = 8, T = 4, B = 16;
-    const pw = W - L - R, ph = H - T - B;
-    const laneH = 9, lanes = 5, gap = 3;
-    const ah = ph - lanes * (laneH + gap) - 6;
-    const t1 = Math.max(S.t, REC.span), t0 = t1 - REC.span;
-    const xt = (t) => L + (t - t0) / REC.span * pw;
-    g.font = "10px ui-monospace, Menlo, Consolas, monospace";
-    g.textBaseline = "middle";
-    g.strokeStyle = "rgba(148,163,184,.12)"; g.lineWidth = 1; g.fillStyle = "#6f7a8c";
-    for (let h = 0; h <= 200; h += 100) {
-      const y = T + ah - h / 200 * ah;
-      g.beginPath(); g.moveTo(L, y + 0.5); g.lineTo(L + pw, y + 0.5); g.stroke();
-      g.textAlign = "right"; g.fillText(h + " mm", L - 6, y);
-    }
-    for (let t = Math.ceil(t0 / 30) * 30; t <= t1; t += 30) {
-      const x = Math.round(xt(t)) + 0.5;
-      g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke();
-      g.textAlign = "center";
-      const m = Math.floor(t / 60), s = Math.round(t % 60);
-      g.fillText(m + ":" + String(s).padStart(2, "0"), x, H - 6);
-    }
-    g.setLineDash([3, 4]);
-    for (const st of STAGES) {
-      const y = Math.round(T + ah - st.tip_mm / 200 * ah) + 0.5;
-      g.strokeStyle = LEDC[st.colour].on; g.globalAlpha = 0.35;
-      g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke();
-    }
-    g.setLineDash([]); g.globalAlpha = 1;
-    const buf = REC.buf;
-    // filled level area
-    const grad = g.createLinearGradient(0, T, 0, T + ah);
-    grad.addColorStop(0, "rgba(56,189,248,.35)"); grad.addColorStop(1, "rgba(56,189,248,0)");
-    g.beginPath();
-    let first = true, lastX = L;
-    for (const p of buf) {
-      if (p.t < t0) continue;
-      const x = xt(p.t), y = T + ah - p.h / 200 * ah;
-      if (first) { g.moveTo(x, T + ah); g.lineTo(x, y); first = false; } else g.lineTo(x, y);
-      lastX = x;
-    }
-    if (!first) { g.lineTo(lastX, T + ah); g.closePath(); g.fillStyle = grad; g.fill(); }
-    g.strokeStyle = "#38bdf8"; g.lineWidth = 1.8;
-    g.beginPath(); first = true;
-    for (const p of buf) {
-      if (p.t < t0) continue;
-      const x = xt(p.t), y = T + ah - p.h / 200 * ah;
-      if (first) { g.moveTo(x, y); first = false; } else g.lineTo(x, y);
-    }
-    g.stroke();
-    const names = STAGES.map((st) => NAMES[st.name]).concat(["BUZZ"]);
-    for (let k = 0; k < lanes; k++) {
-      const y = T + ah + 6 + k * (laneH + gap);
-      g.fillStyle = "rgba(255,255,255,.04)"; g.fillRect(L, y, pw, laneH);
-      g.fillStyle = "#6f7a8c"; g.textAlign = "right"; g.fillText(names[k], L - 6, y + laneH / 2);
-      g.fillStyle = k < 4 ? LEDC[STAGES[k].colour].on : "#fbbf24";
-      let run = null;
-      for (let j = 0; j < buf.length; j++) {
-        const p = buf[j];
-        if (p.t < t0) continue;
-        const on = k < 4 ? p.led[k] >= LED_ON : p.bz >= BZ_ON;
-        if (on && run === null) run = xt(p.t);
-        const end = j === buf.length - 1;
-        if (run !== null && (!on || end)) { g.fillRect(run, y + 1.5, xt(p.t) - run, laneH - 3); run = null; }
-      }
-    }
-    g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1;
-    const xn = Math.round(xt(S.t)) + 0.5;
-    g.beginPath(); g.moveTo(xn, T); g.lineTo(xn, T + ph); g.stroke();
-  }
-
-  // ========================================================================
-  //  Results section (built from the ngspice results)
-  // ========================================================================
-  const D = window.DATA || {};
-  const R = D.results || {};
-  const fig = (key, cap) => D.figs && D.figs[key]
-    ? `<figure><img src="${D.figs[key]}" alt="${esc(cap)}" loading="lazy"><figcaption>${cap}</figcaption></figure>` : "";
-  function pill(state, colour) {
-    return `<span class="pill ${state === "ON" ? "on" : "off"}" style="--c:${colour}">${state}</span>`;
-  }
-  function buildAnalysis() {
-    const checks = R.checks || [], mc = R.monte_carlo || {}, sw = (R.transient || {}).switching || [];
-    const nPass = checks.filter((c) => c.pass).length;
-    const worstSw = sw.length ? Math.max(...sw.map((s) => Math.abs(s.on_mm - s.tip_mm))) : 0;
-    const failed = checks.filter((c) => !c.pass);
-    let s = `<div class="hero"><div><h1>Simulated results</h1><p>ngspice, 9 V supply, component values of the prototype. These are not hardware measurements.</p></div>
-      <div class="kpis">
-        <div class="kpi"><b>${(R.truth_table || []).filter((r) => r.pass).length}<small>/ ${(R.truth_table || []).length}</small></b><span>water conditions correct</span></div>
-        <div class="kpi"><b>${worstSw.toFixed(1)}<small>mm</small></b><span>worst switching error</span></div>
-        <div class="kpi"><b>${((mc.cases || 0) - (mc.n_fail || 0)).toLocaleString("en-US")}<small>/ ${(mc.cases || 0).toLocaleString("en-US")}</small></b><span>tolerance cases correct</span></div>
-        <div class="kpi"><b>${nPass}<small>/ ${checks.length}</small></b><span>design checks met</span></div>
-      </div></div>`;
-    s += `<h2>Truth table</h2>
-      <div class="panel"><div class="row" style="margin:0 0 10px"><span class="muted">Water</span><div class="seg" id="ttWater">` +
-      ["Rain", "Tap", "Borehole"].map((w) => `<button data-w="${w}" class="${w === "Tap" ? "on" : ""}">${w}</button>`).join("") +
-      `</div></div><table class="t" id="ttTable"></table></div>`;
-    s += `<h2>Fill, drain and tolerances</h2><div class="grid2">${fig("fill_drain_transient", "Tank fills, holds and drains; each output switches once each way.")}
-      ${fig("monte_carlo", `${(mc.boards || 0).toLocaleString("en-US")} simulated circuits with random part tolerances, supply and water.`)}</div>`;
-    s += `<h2>Limits of the prototype</h2><p class="lead">Checks that the circuit does not meet in simulation.</p><div class="panel"><table class="t"><tbody>` +
-      failed.map((c) => `<tr><td>${esc(c.name)}</td><td class="mono muted">${esc(c.detail || "")}</td><td class="n"><span class="fail">NOT MET</span></td></tr>`).join("") +
-      `</tbody></table></div>`;
-    $("analysis").innerHTML = s;
-    const tt = (w) => {
-      const rows = (R.truth_table || []).filter((r) => r.water === w);
-      $("ttTable").innerHTML = `<thead><tr><th>Water condition</th><th class="n">Level</th>${STAGES.map((st) => `<th>${st.name}</th>`).join("")}<th>Buzzer</th><th class="n">Battery</th><th></th></tr></thead><tbody>` +
-        rows.map((r) => `<tr><td>${esc(r.condition)}</td><td class="n mono">${r.level_mm} mm</td>` +
-          r.leds.map((x, k) => `<td>${pill(x, LEDC[STAGES[k].colour].on)} <span class="mono muted">${x === "ON" ? r.i_led_mA[k].toFixed(1) + " mA" : ""}</span></td>`).join("") +
-          `<td>${pill(r.buzzer, "#fbbf24")}</td><td class="n mono">${r.i_bat_mA.toFixed(1)} mA</td><td class="n">${r.pass ? '<span class="pass">✓</span>' : '<span class="fail">✗</span>'}</td></tr>`).join("") + `</tbody>`;
-    };
-    tt("Tap");
-    $("ttWater").querySelectorAll("button").forEach((b) => { b.onclick = () => { tt(b.dataset.w); $("ttWater").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); }; });
-  }
-  document.addEventListener("click", (e) => {
-    const img = e.target.closest && e.target.closest("figure img");
-    if (img) {
-      const lb = document.createElement("div");
-      lb.className = "lightbox";
-      lb.innerHTML = `<img src="${img.src}" alt="">`;
-      lb.onclick = () => lb.remove();
-      document.body.appendChild(lb);
-    }
-  });
 
   // ========================================================================
   //  Buzzer sound (an active buzzer: fixed tone when powered)
@@ -855,115 +638,36 @@
   }
 
   // ========================================================================
-  //  Controls and navigation
-  // ========================================================================
-  const ICON = {
-    pause: `<svg viewBox="0 0 16 16"><rect x="3.5" y="2.5" width="3" height="11" rx=".6" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" rx=".6" fill="currentColor"/></svg>`,
-    play: `<svg viewBox="0 0 16 16"><path d="M4 2.6 L13 8 L4 13.4 Z" fill="currentColor"/></svg>`,
-    snd: `<svg viewBox="0 0 16 16"><path d="M2.5 6 H5 L8.5 3 V13 L5 10 H2.5 Z" fill="currentColor"/><path d="M10.6 5.4 a3.6 3.6 0 0 1 0 5.2 M12.4 3.6 a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`,
-    mute: `<svg viewBox="0 0 16 16"><path d="M2.5 6 H5 L8.5 3 V13 L5 10 H2.5 Z" fill="currentColor"/><path d="M11 6 l4 4 M15 6 l-4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`,
-  };
-  function syncButtons() {
-    $("btnRun").innerHTML = S.running ? ICON.pause : ICON.play;
-    $("btnRun").title = S.running ? "Pause (Space)" : "Run (Space)";
-    $("btnSound").innerHTML = S.sound ? ICON.snd : ICON.mute;
-  }
-  const VIEWS = ["sim", "circuit", "build", "analysis"];
-  function setView(v) {
-    if (!VIEWS.includes(v)) v = "sim";
-    S.view = v;
-    document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
-    VIEWS.forEach((x) => $("v-" + x).classList.toggle("on", x === v));
-    document.querySelectorAll(".tip").forEach((t) => { t.hidden = true; });
-    if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
-    lastTable = -1;
-  }
-  function bindControls() {
-    document.addEventListener("pointerdown", ensureAudio, { once: true });
-    document.addEventListener("keydown", ensureAudio, { once: true });
-    $("btnRun").onclick = () => { S.running = !S.running; syncButtons(); };
-    $("btnSound").onclick = () => { S.sound = !S.sound; syncButtons(); };
-    $("btnReset").onclick = () => {
-      S.t = 0; S.level = 0; REC.buf.length = 0; REC.last = -1; S.running = true; syncButtons();
-    };
-    $("speed").querySelectorAll("button").forEach((b) => {
-      b.onclick = () => {
-        S.speed = +b.dataset.v;
-        $("speed").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-      };
-    });
-    $("pump").onchange = (e) => { S.pump = e.target.checked; };
-    const bindRange = (id, fn) => { const el = $(id); el.oninput = () => { fillRange(el); fn(+el.value); }; el.oninput(); };
-    bindRange("lvl", (v) => { S.level = v; });
-    bindRange("qin", (v) => { S.qin = v; $("qinOut").textContent = v.toFixed(2) + " L/min"; });
-    bindRange("valve", (v) => { S.valve = v / 100; $("valveOut").textContent = v === 0 ? "closed" : Math.round(v) + " % open"; });
-    bindRange("vbat", (v) => { S.vbat = v; $("vbatOut").textContent = v.toFixed(1) + " V"; });
-    $("film").onchange = (e) => { S.film = e.target.checked; };
-    $("foul").onchange = (e) => { S.foul = e.target.checked; };
-    const wb = $("water");
-    wb.innerHTML = CFG.water_presets.map((w) =>
-      `<button data-s="${w.sigma}" class="${w.sigma === S.sigma ? "on" : ""}" title="${w.sigma} µS/cm">${w.label}</button>`).join("");
-    wb.querySelectorAll("button").forEach((b) => {
-      b.onclick = () => {
-        S.sigma = +b.dataset.s;
-        $("sigmaOut").textContent = S.sigma + " µS/cm";
-        wb.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-      };
-    });
-    document.querySelectorAll("#nav button").forEach((b) => { b.onclick = () => setView(b.dataset.view); });
-    window.addEventListener("hashchange", () => setView(location.hash.slice(1)));
-    document.addEventListener("keydown", (e) => {
-      if (e.target.tagName === "INPUT") return;
-      if (e.code === "Space") { e.preventDefault(); $("btnRun").click(); }
-      if (e.key === "r" || e.key === "R") $("btnReset").click();
-      const k = "1234".indexOf(e.key);
-      if (k >= 0) setView(VIEWS[k]);
-    });
-    syncButtons();
-  }
-
-  // ========================================================================
   //  Main loop
   // ========================================================================
+  function advance(sec) {
+    while (sec > 1e-9) { const h = Math.min(0.05, sec); stepTank(h); S.t += h; sec -= h; }
+  }
   let prev = performance.now();
   function frame(now) {
-    const dtReal = Math.min(0.1, (now - prev) / 1000);
+    const dt = Math.min(0.1, (now - prev) / 1000);
     prev = now;
-    if (S.running) {
-      let dt = dtReal * S.speed;
-      while (dt > 1e-9) {
-        const h = Math.min(0.05, dt);
-        stepTank(h); S.t += h; dt -= h;
-      }
-      flowPhase += dtReal * 8;
-    }
+    if (S.running) advance(dt * S.speed);
     solveCircuit();
-    if (S.running) record();
-    if (S.view === "sim") { draw3D(dtReal); drawLevel(); drawPanel(); drawScope(); }
-    else if (S.view === "circuit") drawSchematic(dtReal);
+    drawDock();
+    if (S.view === "circuit") drawSchematic(dt);
     else if (S.view === "build") drawBreadboard();
-    drawTable(now);
+    else draw3D(dt);
+    if (S.view === "data") drawReadings(now);
     drawSound();
-    const m = Math.floor(S.t / 60), sec = S.t % 60;
-    $("clock").textContent = String(m).padStart(2, "0") + ":" + sec.toFixed(1).padStart(4, "0");
     requestAnimationFrame(frame);
   }
 
-  let flowPhase = 0;
   buildSchematic();
   buildBreadboard();
-  buildPanel();
-  buildLegend();
-  buildAnalysis();
-  $("bomT").innerHTML = (D.bom || []).map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[3])}</td></tr>`).join("");
+  buildReadings();
   bindControls();
   build3D();
   setView(location.hash.slice(1) || "sim");
-  solveCircuit();
-  // expose for automated checks
-  window.SIM = { state: S, setView, solution: () => sol, step: (sec) => {
-    for (let t = 0; t < sec; t += 0.05) { stepTank(0.05); S.t += 0.05; }
-    solveCircuit(); record();
-  } };
+  if (!location.hash) setFlow("fill");
+  window.SIM = {                                            // used by tests/screenshots.js
+    state: S, setView, setFlow, solution: () => sol, scene: () => scene3d,
+    step: (sec) => { advance(sec); solveCircuit(); },
+  };
   requestAnimationFrame(frame);
 })();

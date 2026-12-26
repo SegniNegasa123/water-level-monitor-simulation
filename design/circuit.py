@@ -46,8 +46,8 @@ STAGES = [
 ]
 
 VALUES = {
-    "V_BAT": 9.0,         # PP3 alkaline, nominal EMF (V)
-    "R_BAT": 1.5,         # PP3 internal resistance, fresh (ohm)
+    "V_BAT": 9.0,         # supply voltage (V)
+    "R_BAT": 1.5,         # supply internal resistance (ohm)
     "R_B": 10e3,          # base resistor (ohm)
     "R_PD": 100e3,        # base pull-down (ohm)
     "R_LED": 330.0,       # LED series resistor (ohm)
@@ -149,7 +149,7 @@ def probe_resistance(level_mm, tip_mm, sigma_uS_cm, foul_ohm=0.0,
 def components():
     v = VALUES
     parts = [
-        {"ref": "BT1", "type": "battery", "value": "9 V PP3",
+        {"ref": "BT1", "type": "battery", "value": "9 V DC supply",
          "pins": {"+": "VCC", "-": "GND"}, "emf": v["V_BAT"], "rint": v["R_BAT"]},
         {"ref": "P0", "type": "probe", "value": "COM probe",
          "pins": {"1": "COM"}},
@@ -215,7 +215,7 @@ def breadboard_layout():
         return {"ref": ref, "pin": pin, "row": row, "col": col}
 
     for i, name, colour, part, tip in STAGES:
-        x = 8 + 13 * (i - 1)
+        x = 22 + 8 * (i - 1)             # stages grouped as on the prototype
         place += [
             lead(f"Q{i}", "E", "c", x), lead(f"Q{i}", "B", "c", x + 1),
             lead(f"Q{i}", "C", "c", x + 2),
@@ -226,14 +226,14 @@ def breadboard_layout():
             lead(f"P{i}", "1", "a", x - 3),        # probe lead from the tank
         ]
         wires += [
-            {"id": f"W_E{i}", "from": ("a", x), "to": ("T-", rail_col(x)), "colour": "black"},
+            {"id": f"W_E{i}", "from": ("a", x), "to": ("T-", rail_col(x - 1)), "colour": "green"},
             {"id": f"W_C{i}", "from": ("e", x + 2), "to": ("f", x + 2), "colour": "white"},
         ]
         if i == 4:
             # 12 mm buzzer (7.6 mm pin pitch) beside the LED: collector strip extended by a jumper
             place += [lead("BZ1", "-", "g", x + 5), lead("BZ1", "+", "g", x + 8)]
             wires += [
-                {"id": "W_BZC", "from": ("i", x + 2), "to": ("i", x + 5), "colour": "white"},
+                {"id": "W_BZC", "from": ("i", x + 2), "to": ("i", x + 5), "colour": "blue"},
                 {"id": "W_BZ", "from": ("j", x + 8), "to": ("B+", rail_col(x + 8)), "colour": "red"},
             ]
     place += [

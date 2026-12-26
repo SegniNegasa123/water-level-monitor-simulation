@@ -36,59 +36,59 @@ Columns 1 to 63; rows a-e and f-j are the two banks (each five-hole column strip
 
 | Part | Lead | Hole |
 |---|---|---|
-| BT1 | + | rail T+, column 2 (battery snap) |
-| BT1 | - | rail T-, column 2 (battery snap) |
-| BZ1 | + | g 55 |
-| BZ1 | - | g 52 |
-| D1 | A | g 11 |
-| D1 | K | g 10 |
-| D2 | A | g 24 |
-| D2 | K | g 23 |
-| D3 | A | g 37 |
-| D3 | K | g 36 |
-| D4 | A | g 50 |
-| D4 | K | g 49 |
+| BT1 | + | rail T+, column 2 (supply lead) |
+| BT1 | - | rail T-, column 2 (supply lead) |
+| BZ1 | + | g 54 |
+| BZ1 | - | g 51 |
+| D1 | A | g 25 |
+| D1 | K | g 24 |
+| D2 | A | g 33 |
+| D2 | K | g 32 |
+| D3 | A | g 41 |
+| D3 | K | g 40 |
+| D4 | A | g 49 |
+| D4 | K | g 48 |
 | P0 | 1 | a 59 (probe lead from the tank) |
-| P1 | 1 | a 5 (probe lead from the tank) |
-| P2 | 1 | a 18 (probe lead from the tank) |
-| P3 | 1 | a 31 (probe lead from the tank) |
-| P4 | 1 | a 44 (probe lead from the tank) |
-| Q1 | B | c 9 |
-| Q1 | C | c 10 |
-| Q1 | E | c 8 |
-| Q2 | B | c 22 |
-| Q2 | C | c 23 |
-| Q2 | E | c 21 |
-| Q3 | B | c 35 |
-| Q3 | C | c 36 |
-| Q3 | E | c 34 |
-| Q4 | B | c 48 |
-| Q4 | C | c 49 |
-| Q4 | E | c 47 |
-| RB1 | 1 | d 5 |
-| RB1 | 2 | d 9 |
-| RB2 | 1 | d 18 |
-| RB2 | 2 | d 22 |
-| RB3 | 1 | d 31 |
-| RB3 | 2 | d 35 |
-| RB4 | 1 | d 44 |
-| RB4 | 2 | d 48 |
-| RL1 | 1 | rail B+, column 11 |
-| RL1 | 2 | j 11 |
-| RL2 | 1 | rail B+, column 24 |
-| RL2 | 2 | j 24 |
-| RL3 | 1 | rail B+, column 36 |
-| RL3 | 2 | j 37 |
-| RL4 | 1 | rail B+, column 50 |
-| RL4 | 2 | j 50 |
-| RPD1 | 1 | b 9 |
-| RPD1 | 2 | rail T-, column 9 |
-| RPD2 | 1 | b 22 |
-| RPD2 | 2 | rail T-, column 22 |
-| RPD3 | 1 | b 35 |
-| RPD3 | 2 | rail T-, column 35 |
-| RPD4 | 1 | b 48 |
-| RPD4 | 2 | rail T-, column 48 |
+| P1 | 1 | a 19 (probe lead from the tank) |
+| P2 | 1 | a 27 (probe lead from the tank) |
+| P3 | 1 | a 35 (probe lead from the tank) |
+| P4 | 1 | a 43 (probe lead from the tank) |
+| Q1 | B | c 23 |
+| Q1 | C | c 24 |
+| Q1 | E | c 22 |
+| Q2 | B | c 31 |
+| Q2 | C | c 32 |
+| Q2 | E | c 30 |
+| Q3 | B | c 39 |
+| Q3 | C | c 40 |
+| Q3 | E | c 38 |
+| Q4 | B | c 47 |
+| Q4 | C | c 48 |
+| Q4 | E | c 46 |
+| RB1 | 1 | d 19 |
+| RB1 | 2 | d 23 |
+| RB2 | 1 | d 27 |
+| RB2 | 2 | d 31 |
+| RB3 | 1 | d 35 |
+| RB3 | 2 | d 39 |
+| RB4 | 1 | d 43 |
+| RB4 | 2 | d 47 |
+| RL1 | 1 | rail B+, column 24 |
+| RL1 | 2 | j 25 |
+| RL2 | 1 | rail B+, column 33 |
+| RL2 | 2 | j 33 |
+| RL3 | 1 | rail B+, column 41 |
+| RL3 | 2 | j 41 |
+| RL4 | 1 | rail B+, column 48 |
+| RL4 | 2 | j 49 |
+| RPD1 | 1 | b 23 |
+| RPD1 | 2 | rail T-, column 23 |
+| RPD2 | 1 | b 31 |
+| RPD2 | 2 | rail T-, column 30 |
+| RPD3 | 1 | b 39 |
+| RPD3 | 2 | rail T-, column 39 |
+| RPD4 | 1 | b 47 |
+| RPD4 | 2 | rail T-, column 47 |
 | RS | 1 | c 56 |
 | RS | 2 | c 59 |
 
@@ -96,16 +96,16 @@ Columns 1 to 63; rows a-e and f-j are the two banks (each five-hole column strip
 
 | Wire | From | To | Colour |
 |---|---|---|---|
-| W_E1 | a 8 | T- 8 | black |
-| W_C1 | e 10 | f 10 | white |
-| W_E2 | a 21 | T- 21 | black |
-| W_C2 | e 23 | f 23 | white |
-| W_E3 | a 34 | T- 34 | black |
-| W_C3 | e 36 | f 36 | white |
-| W_E4 | a 47 | T- 47 | black |
-| W_C4 | e 49 | f 49 | white |
-| W_BZC | i 49 | i 52 | white |
-| W_BZ | j 55 | B+ 54 | red |
+| W_E1 | a 22 | T- 21 | green |
+| W_C1 | e 24 | f 24 | white |
+| W_E2 | a 30 | T- 29 | green |
+| W_C2 | e 32 | f 32 | white |
+| W_E3 | a 38 | T- 36 | green |
+| W_C3 | e 40 | f 40 | white |
+| W_E4 | a 46 | T- 45 | green |
+| W_C4 | e 48 | f 48 | white |
+| W_BZC | i 48 | i 51 | blue |
+| W_BZ | j 54 | B+ 54 | red |
 | W_RS | a 56 | T+ 56 | red |
 | W_RAILP | T+ 62 | B+ 62 | red |
 | W_RAILN | T- 60 | B- 60 | black |

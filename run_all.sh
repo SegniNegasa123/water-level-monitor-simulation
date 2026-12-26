@@ -22,7 +22,7 @@ python3 scripts/analyses.py || echo "Some design checks are not met; see docs/si
 step "4. Browser engine against ngspice"
 node tests/test_engine.js
 
-step "5. Documentation (the parts list is embedded in the page)"
+step "5. Documentation"
 python3 scripts/gen_docs.py
 
 step "6. Single-file simulator (three.js bundled with esbuild)"

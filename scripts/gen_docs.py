@@ -75,7 +75,7 @@ def wiring():
         if p["ref"].startswith("P"):
             hole += " (probe lead from the tank)"
         if p["ref"] == "BT1":
-            hole += " (battery snap)"
+            hole += " (supply lead)"
         L.append(f"| {p['ref']} | {p['pin']} | {hole} |")
     L += ["", "### Jumper wires", "", "| Wire | From | To | Colour |", "|---|---|---|---|"]
     for w in wires:

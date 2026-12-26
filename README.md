@@ -8,12 +8,15 @@ Shaggar Institute of Technology, Group 8, 2026.
 
 ![3D simulator](docs/figures/simulator_3d.png)
 
-| Section | What it shows |
+Press **Fill** or **Drain**, or drag the water in the bottle. Three buttons open everything else:
+
+| Button | What it shows |
 |---|---|
-| **Simulator** | 3D tank, probes, pump, valve and indicator board with live readings |
-| **Circuit** | Live schematic with node voltages and currents |
-| **Breadboard** | Reference breadboard layout and parts list |
-| **Results** | Truth table, fill and drain cycle, tolerances and the limits of the design |
+| **Circuit** | Live schematic; hover a wire for its voltage |
+| **Wiring** | Breadboard layout, hole by hole |
+| **Readings** | Currents, voltages, water type and supply voltage |
+
+The 3D model follows the prototype's parts and layout. Its bottle is 200 mm tall, taller than the cut bottle on our bench.
 
 Open the live link, or open `web/index.html` in any browser (one file, works offline).
 
@@ -53,5 +56,6 @@ npm ci
 ./run_all.sh
 ```
 
-`design/circuit.py` is the single source for the netlists, simulator, parts list and wiring sheet.
+`design/circuit.py` is the single source for the netlists, simulator, 3D model, parts list and wiring sheet.
+`model/device.py` builds the 3D model in Blender (`pip install bpy pillow`); run `model/export.sh light` after changing it.
 `scripts/publish.sh` publishes `web/index.html` to GitHub Pages.

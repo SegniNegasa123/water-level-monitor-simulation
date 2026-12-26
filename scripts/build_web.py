@@ -1,21 +1,17 @@
 #!/usr/bin/env python3
 """Assemble the single-file simulator web/index.html.
 
-Inlines the stylesheet, the circuit description (build/circuit.json), the SPICE
-results and figures for the Results section, the circuit engine, the 3D scene
-(bundled with three.js by esbuild) and the application script, so the page
-works offline and can be published as one file.
+Inlines the stylesheet, the circuit description (build/circuit.json), the 3D
+model, the circuit engine, the 3D scene (bundled with three.js by esbuild) and
+the application script, so the page works offline and can be published as one file.
 """
 import base64
-import csv
 import json
 import os
 import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "web", "src")
-REPO = "https://github.com/SegniNegasa123/water-level-monitor-simulation"
-FIGS = ["fill_drain_transient", "monte_carlo"]
 
 
 def read(*p):
@@ -33,31 +29,35 @@ def bundle_scene():
     return read(out)
 
 
-def data():
-    d = {"repo": REPO, "results": json.loads(read(ROOT, "build", "results.json"))}
-    eng = os.path.join(ROOT, "build", "engine_check.json")
-    if os.path.exists(eng):
-        d["engine"] = json.loads(read(eng))
-    d["figs"] = {}
-    for k in FIGS:
-        p = os.path.join(ROOT, "docs", "figures", k + ".png")
-        if os.path.exists(p):
-            d["figs"][k] = "data:image/png;base64," + base64.b64encode(open(p, "rb").read()).decode()
-    bom = os.path.join(ROOT, "docs", "bom.csv")
-    if os.path.exists(bom):
-        with open(bom, encoding="utf-8") as f:
-            rows = list(csv.reader(f))[1:]
-        d["bom"] = [[r[0], r[1], r[2], r[3]] for r in rows if r[0] != "-"]
+def b64(*p):
+    with open(os.path.join(ROOT, *p), "rb") as f:
+        return base64.b64encode(f.read()).decode()
+
+
+def device():
+    """The 3D model and its light maps (exported by model/device.py)."""
+    meta = json.loads(read(ROOT, "web", "model", "device.json"))
+    meta["light"] = json.loads(read(ROOT, "web", "model", "light.json"))
+    d = {"meta": meta, "glb": b64("web", "model", "device.glb")}
+    for k in ("board", "board_led", "bench", "bench_led"):
+        d[k] = "data:image/jpeg;base64," + b64("web", "model", k + ".jpg")
     return d
+
+
+def style():
+    css = "".join(
+        f"@font-face{{font-family:Poppins;font-weight:{w};src:url(data:font/woff2;base64,{b64('web', 'src', 'fonts', f'Poppins-{n}.woff2')}) format('woff2')}}\n"
+        for w, n in ((400, "Regular"), (500, "Medium"), (600, "SemiBold")))
+    return css + read(SRC, "style.css")
 
 
 def main():
     html = read(SRC, "index.html")
     circuit = json.loads(read(ROOT, "build", "circuit.json"))
     parts = {
-        "/*@STYLE@*/": read(SRC, "style.css"),
+        "/*@STYLE@*/": style(),
         "/*@CIRCUIT@*/": "window.CIRCUIT = " + json.dumps(circuit, separators=(",", ":")) + ";",
-        "/*@DATA@*/": "window.DATA = " + json.dumps(data(), separators=(",", ":")) + ";",
+        "/*@DEVICE@*/": "window.DEVICE = " + json.dumps(device(), separators=(",", ":")) + ";",
         "/*@ENGINE@*/": read(SRC, "engine.js"),
         "/*@SCENE@*/": bundle_scene(),
         "/*@APP@*/": read(SRC, "app.js"),

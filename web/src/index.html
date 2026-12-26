@@ -3,117 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Water-Level Monitor · Interactive Circuit Simulation</title>
-<meta name="description" content="Interactive 3D simulation of a four-level conductive-probe water-level monitor built from 2N3904 transistors, LEDs and a buzzer, verified against ngspice.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c1220'/%3E%3Cpath d='M16 5c4 5.5 8 10 8 14a8 8 0 0 1-16 0c0-4 4-8.5 8-14z' fill='%2338bdf8'/%3E%3C/svg%3E">
+<title>Water Level Monitor · SIT</title>
+<meta name="description" content="3D simulator of a four-level water indicator built from 2N3904 transistors, LEDs and a buzzer.">
+<meta name="theme-color" content="#0A3F48">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230A3F48'/%3E%3Cpath d='M16 5c4 5.5 8 10 8 14a8 8 0 0 1-16 0c0-4 4-8.5 8-14z' fill='%23F15A25'/%3E%3C/svg%3E">
 <style>/*@STYLE@*/</style>
 </head>
 <body>
-<header class="bar">
-  <div class="brand">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="#14203a"/><path d="M16 5c4 5.5 8 10 8 14a8 8 0 0 1-16 0c0-4 4-8.5 8-14z" fill="url(#bg)"/></svg>
-    <div><b>Water-Level Monitor</b><span>Shaggar Institute of Technology · Electrical Engineering · Group 8</span></div>
-  </div>
-  <nav class="nav" id="nav" role="tablist" aria-label="Sections">
-    <button role="tab" data-view="sim" class="on"><svg viewBox="0 0 16 16"><path d="M8 1.5 14 5v6l-6 3.5L2 11V5z M2 5l6 3.5L14 5M8 8.5v6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Simulator</button>
-    <button role="tab" data-view="circuit"><svg viewBox="0 0 16 16"><path d="M1 8h3l1.5-3 3 6L10 8h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>Circuit</button>
-    <button role="tab" data-view="build"><svg viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 6h.01M6.5 6h.01M9 6h.01M11.5 6h.01M4 10h.01M6.5 10h.01M9 10h.01M11.5 10h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Breadboard</button>
-    <button role="tab" data-view="analysis"><svg viewBox="0 0 16 16"><path d="M2 14V2M2 14h12M4.5 11l3-4 2.5 2 4-5.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Results</button>
+<div id="three" role="img" aria-label="3D model of the breadboard prototype and its water container"></div>
+<div id="labels" aria-hidden="true"></div>
+
+<header>
+  <h1>Water Level Monitor</h1>
+  <nav aria-label="Sections">
+    <button data-view="circuit">Circuit</button>
+    <button data-view="build">Wiring</button>
+    <button data-view="data">Readings</button>
   </nav>
-  <div class="transport">
-    <button id="btnRun" class="icon" title="Pause (Space)" aria-label="Pause"></button>
-    <span class="clock" id="clock">00:00.0</span>
-    <div class="seg" id="speed" role="group" aria-label="Simulation speed">
-      <button data-v="1">1×</button><button data-v="5" class="on">5×</button><button data-v="20">20×</button>
-    </div>
-    <button id="btnReset" class="icon" title="Empty the tank and restart (R)" aria-label="Reset"><svg viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v2.6h2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button id="btnSound" class="icon" title="Buzzer sound" aria-label="Buzzer sound"></button>
-  </div>
 </header>
 
-<main>
-  <section class="view on" id="v-sim" aria-label="3D simulator">
-    <div id="three"></div>
-    <div id="labels" aria-hidden="true"></div>
+<section class="dock" aria-label="Water level">
+  <button id="btnFill" class="primary">Fill</button>
+  <button id="btnDrain">Drain</button>
+  <input type="range" id="lvl" min="0" max="195" step="0.5" value="0" aria-label="Water level in millimetres">
+  <output id="lvlMm">0 mm</output>
+  <button id="btnCam" class="ico" aria-label="Zoom to the board" title="Zoom to the board"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4M9 6.8v4.4M6.8 9h4.4"/></svg></button>
+  <button id="btnSound" class="ico" aria-label="Buzzer sound" title="Buzzer sound"></button>
+</section>
 
-    <aside class="card ctl">
-      <h3>Tank</h3>
-      <div class="lvl"><span id="lvlMm">0.0</span><small>mm</small><em id="lvlPct">0 %</em></div>
-      <input type="range" id="lvl" min="0" max="195" step="0.5" value="0" aria-label="Water level">
-      <div class="row"><label class="switch"><input type="checkbox" id="pump" checked><span></span>Inlet pump</label><output id="qinOut">1.00 L/min</output></div>
-      <input type="range" id="qin" min="0.1" max="2.0" step="0.05" value="1.0" aria-label="Pump flow">
-      <div class="row"><span>Outlet valve</span><output id="valveOut">closed</output></div>
-      <input type="range" id="valve" min="0" max="100" step="1" value="0" aria-label="Outlet valve opening">
-      <h3>Conditions</h3>
-      <div class="row"><span>Water</span><output id="sigmaOut">300 µS/cm</output></div>
-      <div class="seg wide" id="water"></div>
-      <div class="row"><span>Battery EMF</span><output id="vbatOut">9.0 V</output></div>
-      <input type="range" id="vbat" min="5.0" max="9.6" step="0.1" value="9.0" aria-label="Battery EMF">
-      <label class="check"><input type="checkbox" id="film"><span>Condensation film on the probe holder <small>1 MΩ</small></span></label>
-      <label class="check"><input type="checkbox" id="foul"><span>Fouled FULL probe <small>+200 kΩ</small></span></label>
-    </aside>
+<section class="sheet" id="v-circuit" aria-label="Circuit" hidden><div class="sheetwrap"><svg id="schSvg" class="sch" viewBox="0 0 880 720"></svg><div class="tip" hidden></div></div></section>
+<section class="sheet" id="v-build" aria-label="Wiring" hidden><div class="sheetwrap"><svg id="bbSvg" class="sch" viewBox="0 0 900 572"></svg><div class="tip" hidden></div></div></section>
 
-    <aside class="card ind">
-      <div class="ind-h"><h3>Indicator</h3><span class="state" id="sysState">Tank empty</span></div>
-      <div class="front" id="front"></div>
-      <table class="meas" id="meas">
-        <thead><tr><th>Stage</th><th>R<sub>water</sub></th><th>I<sub>LED</sub></th><th>V<sub>CE</sub></th><th></th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <dl class="supply" id="supply"></dl>
-    </aside>
+<aside class="panel" id="v-data" aria-label="Readings" hidden>
+  <table id="meas"><thead><tr><th>Level</th><th>LED</th><th>V<sub>CE</sub></th><th>Water</th></tr></thead><tbody></tbody></table>
+  <dl id="supply"><div><dt>Supply</dt><dd id="sV"></dd></div><div><dt>Current</dt><dd id="sI"></dd></div><div><dt>Buzzer</dt><dd id="sB"></dd></div></dl>
+  <div class="field"><span>Water</span><div class="seg" id="water"></div></div>
+  <label class="field" for="vbat"><span>Supply</span><input type="range" id="vbat" min="5" max="9.6" step="0.1" value="9"><output id="vbatOut"></output></label>
+</aside>
 
-    <div class="card rec">
-      <div class="rec-h"><h3>Recorder</h3><div class="legend" id="legend"></div></div>
-      <canvas id="scope"></canvas>
-    </div>
-
-    <div class="camv seg" id="camv" role="group" aria-label="Camera">
-      <button data-cam="overview" class="on">Overview</button><button data-cam="tank">Tank</button><button data-cam="board">Board</button>
-    </div>
-    <div class="hint">Drag to orbit · scroll to zoom · drag the tank to set the level · click a part for details</div>
-    <div class="tip" id="tip3" hidden></div>
-    <div class="fallback" id="noGl" hidden>3D graphics are not available in this browser. The Circuit and Breadboard sections still run the full simulation.</div>
-  </section>
-
-  <section class="view split" id="v-circuit" aria-label="Live schematic">
-    <div class="sheetwrap"><svg id="schSvg" class="sch" viewBox="0 0 880 720" aria-label="Live schematic"></svg><div class="tip" hidden></div></div>
-    <aside class="card side">
-      <h3>Operating point</h3>
-      <table class="meas" id="meas2">
-        <thead><tr><th>Stage</th><th>I<sub>B</sub></th><th>I<sub>C</sub></th><th>V<sub>CE</sub></th><th></th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <h3>Probe resistance</h3>
-      <div id="rwBars"></div>
-      <h3>How it works</h3>
-      <p>When the water reaches a probe tip it closes a path from +9 V through R<sub>S</sub>, the water and the base resistor into the transistor. The transistor saturates and lights its LED. The FULL stage also drives the buzzer.</p>
-    </aside>
-  </section>
-
-  <section class="view split" id="v-build" aria-label="Breadboard layout">
-    <div class="sheetwrap"><svg id="bbSvg" class="sch" viewBox="0 0 900 572" aria-label="Breadboard layout"></svg><div class="tip" hidden></div></div>
-    <aside class="card side">
-      <h3>Build sheet</h3>
-      <ol class="steps">
-        <li>Place Q1–Q4 in row c, flat face toward you (E B C).</li>
-        <li>Base resistors R<sub>B</sub> from row d to each base.</li>
-        <li>Pull-downs R<sub>PD</sub> from each base to the top ground rail.</li>
-        <li>LEDs across the centre channel, long leg (anode) to R<sub>L</sub>.</li>
-        <li>Buzzer on the FULL stage, + to the bottom +9 V rail.</li>
-        <li>Link the rails at the right end, then connect the battery.</li>
-        <li>Run the probe leads to the tank; COM goes to +9 V through R<sub>S</sub>.</li>
-      </ol>
-      <h3>Bill of materials</h3>
-      <table class="bom" id="bomT"></table>
-    </aside>
-  </section>
-
-  <section class="view page" id="v-analysis" aria-label="Results"><div class="doc" id="analysis"></div></section>
-</main>
+<div class="tip" id="tip3" hidden></div>
+<p id="noGl" hidden>3D graphics are not available in this browser. Circuit, Wiring and Readings still work.</p>
 
 <script>/*@CIRCUIT@*/</script>
-<script>/*@DATA@*/</script>
+<script>/*@DEVICE@*/</script>
 <script>/*@ENGINE@*/</script>
 <script>/*@SCENE@*/</script>
 <script>/*@APP@*/</script>
