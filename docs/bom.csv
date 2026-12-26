@@ -1,18 +1,17 @@
 Reference,Qty,Part,Specification,Purpose
-BT1,1,Battery,9 V PP3 alkaline (about 550 mAh) with snap clip,Isolated low-voltage supply
-Q1-Q4,4,NPN transistor,"BC547B (hFE 200-450), TO-92",One switching stage per level
-D1,1,LED,"5 mm red, Vf about 1.95 V at 5 mA",LOW indicator
-D2,1,LED,"5 mm yellow, Vf about 2.05 V",MEDIUM indicator
-D3,1,LED,"5 mm green, Vf about 2.15 V",HIGH indicator
-D4,1,LED,"5 mm blue, Vf about 3.05 V",FULL indicator
-RB1-RB4,4,Resistor,"22 kΩ, 5 %, 0.25 W","Base resistor, limits probe current"
-RPD1-RPD4,4,Resistor,"47 kΩ, 5 %, 0.25 W","Base pull-down, rejects leakage"
-RL1-RL4,4,Resistor,"1.2 kΩ, 5 %, 0.25 W",LED current limit (about 5.7 mA)
-BZ1,1,Active buzzer,"9 V rated, 30 mA max, 12 mm, 7.6 mm pin pitch",FULL alarm
-P0,1,Probe,"1.0 mm stainless-steel wire, 40 mm bare along the floor",Common electrode (+9 V)
-P1-P4,4,Probe,"1.0 mm stainless-steel wire, 10 mm bare tip, rest insulated",Level electrodes
--,1,Breadboard,"830 tie points, 63 columns",Prototype assembly
--,1,Jumper wires,"Solid 22 AWG, assorted colours",Interconnections and probe harness
--,1,Container,"Clear plastic, 120 mm inner diameter, 200 mm deep",Demonstration tank
--,1,Probe holder,Plastic strip across the rim,Holds the probes at fixed heights
--,1,Multimeter,DC V / mA / resistance,Testing
+BT1,1,Supply,"9 V DC, isolated from the mains (battery or bench supply)",Low-voltage supply
+Q1-Q4,4,NPN transistor,"2N3904, TO-92",One switching stage per level
+D1,1,LED,5 mm green,LOW indicator
+D2,1,LED,5 mm green,MEDIUM indicator
+D3,1,LED,5 mm blue,HIGH indicator
+D4,1,LED,5 mm green,FULL indicator
+RB1-RB4,4,Resistor,10 kΩ,"Base resistor, limits probe current"
+RPD1-RPD4,4,Resistor,100 kΩ,"Base pull-down, holds the stage off when dry"
+RL1-RL4,4,Resistor,330 Ω,LED current limit
+RS,1,Resistor,330 Ω,Series resistor of the common probe
+BZ1,1,Active buzzer,"Active type, 12 mm",FULL alarm
+P0,1,Probe,"Copper wire, stripped end","Common electrode, +9 V through RS"
+P1-P4,4,Probe,"Copper wire, stripped tip",Level electrodes
+-,1,Breadboard,830 tie points,Prototype assembly
+-,1,Jumper wires,"Solid core, assorted colours",Interconnections
+-,1,Container,Cut plastic water bottle,Demonstration tank

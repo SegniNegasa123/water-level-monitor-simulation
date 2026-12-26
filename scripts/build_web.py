@@ -2,7 +2,7 @@
 """Assemble the single-file simulator web/index.html.
 
 Inlines the stylesheet, the circuit description (build/circuit.json), the SPICE
-results and figures for the Analysis section, the circuit engine, the 3D scene
+results and figures for the Results section, the circuit engine, the 3D scene
 (bundled with three.js by esbuild) and the application script, so the page
 works offline and can be published as one file.
 """
@@ -15,7 +15,7 @@ import subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "web", "src")
 REPO = "https://github.com/SegniNegasa123/water-level-monitor-simulation"
-FIGS = ["fill_drain_transient", "transfer_characteristic", "monte_carlo", "moisture_leakage", "battery_discharge"]
+FIGS = ["fill_drain_transient", "monte_carlo"]
 
 
 def read(*p):

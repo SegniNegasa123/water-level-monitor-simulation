@@ -9,13 +9,13 @@ breadboard build sheet. Running the file performs a design-rule check
 
 Circuit (per level stage i = 1..4, LOW, MEDIUM, HIGH, FULL):
 
-    VCC ── water(COM→Pi) ── Pi ── RBi ── Bi ──┐ Qi BC547B
-                                         RPDi │ (emitter to GND)
-                                          GND │
-    VCC ── RLi ── Ai ──|>|── Ci (collector)   │
+    VCC ── RS ── water(COM→Pi) ── Pi ── RBi ── Bi ──┐ Qi 2N3904
+                                               RPDi │ (emitter to GND)
+                                                GND │
+    VCC ── RLi ── Ai ──|>|── Ci (collector)         │
     (stage 4 only) VCC ── BZ1 ── C4
 
-The common probe (P0) is wired to VCC. When water reaches a level probe it
+The common probe (P0) is wired to VCC through RS. When water reaches a level probe it
 conducts base current through RBi and the transistor sinks the LED current.
 """
 import json
@@ -35,33 +35,35 @@ VT = K_B * (TEMP_C + 273.15) / Q_E          # thermal voltage, 25.865 mV
 GMIN = 1e-12                                 # SPICE default junction shunt
 
 # ---------------------------------------------------------------------------
-# Design values (selected in docs/design_report.md, section 4)
+# Component values of the built prototype (read from the resistor colour bands)
 # ---------------------------------------------------------------------------
 STAGES = [
     # id, name,     LED colour, LED part,           probe tip height (mm)
     (1, "LOW",    "green",  "LED 5 mm green",  40.0),
-    (2, "MEDIUM", "green",  "LED 5 mm green",  90.0),
-    (3, "HIGH",   "green",  "LED 5 mm green",  140.0),
+    (2, "MEDIUM", "green",  "LED 5 mm green" , 90.0),
+    (3, "HIGH",   "blue",   "LED 5 mm blue",   140.0),
     (4, "FULL",   "green",  "LED 5 mm green",  180.0),
 ]
 
 VALUES = {
-    "V_BAT": 9.0,         # 9V battery, nominal EMF
-    "R_BAT": 1.5,         # battery internal resistance
-    "R_B": 47e3,          # base resistor (47 kOhm)
-    "R_PD": 100e3,        # base pull-down (100 kOhm)
-    "R_LED": 1.2e3,       # LED series resistor (1.2 kOhm)
-    "R_BZ": 390.0,        # active buzzer load
+    "V_BAT": 9.0,         # PP3 alkaline, nominal EMF (V)
+    "R_BAT": 1.5,         # PP3 internal resistance, fresh (ohm)
+    "R_B": 10e3,          # base resistor (ohm)
+    "R_PD": 100e3,        # base pull-down (ohm)
+    "R_LED": 330.0,       # LED series resistor (ohm)
+    "R_COM": 330.0,       # series resistor from +9 V to the common probe (ohm)
+    "R_BZ": 390.0,        # active buzzer, equivalent load at 9 V (~23 mA)
 }
 
-# 2N3904 NPN transistor model (TO-92 package)
+# Gummel-Poon DC parameters of the 2N3904 (standard SPICE model card).
+# Charge-storage parameters are irrelevant for the quasi-static analysis.
 BJT_MODEL = {
     "name": "2N3904",
-    "IS": 3.295e-14, "NF": 1.0, "ISE": 1.0e-14, "NE": 1.0,
-    "BF": 180.0, "IKF": 0.0, "VAF": 100.0,
-    "NR": 1.0, "ISC": 0, "NC": 2.0, "BR": 3.0,
-    "IKR": 0, "VAR": 24.0,
-    "RB": 1.0, "RE": 0.0, "RC": 1.0,
+    "IS": 6.734e-15, "NF": 1.0, "ISE": 6.734e-15, "NE": 1.259,
+    "BF": 416.4, "IKF": 0.06678, "VAF": 74.03,
+    "NR": 1.0, "ISC": 1e-30, "NC": 2.0, "BR": 0.7371,
+    "IKR": 1e6, "VAR": 1e6,
+    "RB": 10.0, "RE": 1e-3, "RC": 1.0,
 }
 
 # LED diode models: fitted to a forward voltage at 5 mA (typical datasheet
@@ -150,7 +152,9 @@ def components():
         {"ref": "BT1", "type": "battery", "value": "9 V PP3",
          "pins": {"+": "VCC", "-": "GND"}, "emf": v["V_BAT"], "rint": v["R_BAT"]},
         {"ref": "P0", "type": "probe", "value": "COM probe",
-         "pins": {"1": "VCC"}},
+         "pins": {"1": "COM"}},
+        {"ref": "RS", "type": "resistor", "value": v["R_COM"],
+         "pins": {"1": "VCC", "2": "COM"}},
     ]
     for i, name, colour, part, tip in STAGES:
         parts += [
@@ -185,7 +189,7 @@ def nets(parts):
 #   rows a-e (top bank) and f-j (bottom bank): each 5-hole column strip is one node
 #   rails: T+ (outer top), T- (inner top), B+ (inner bottom), B- (outer bottom)
 #   rail holes come in groups of five: column c has a rail hole if (c-2)%6 < 5
-# BC547 (TO-92) seen from the flat face, legs down: C B E from left to right.
+# 2N3904 (TO-92) seen from the flat face, legs down: E B C from left to right.
 # ---------------------------------------------------------------------------
 BB_COLS = 63
 RAILS = ("T+", "T-", "B+", "B-")
@@ -213,33 +217,32 @@ def breadboard_layout():
     for i, name, colour, part, tip in STAGES:
         x = 8 + 13 * (i - 1)
         place += [
-            lead(f"Q{i}", "C", "c", x), lead(f"Q{i}", "B", "c", x + 1),
-            lead(f"Q{i}", "E", "c", x + 2),
+            lead(f"Q{i}", "E", "c", x), lead(f"Q{i}", "B", "c", x + 1),
+            lead(f"Q{i}", "C", "c", x + 2),
             lead(f"RB{i}", "1", "d", x - 3), lead(f"RB{i}", "2", "d", x + 1),
             lead(f"RPD{i}", "1", "b", x + 1), lead(f"RPD{i}", "2", "T-", rail_col(x + 1)),
-            lead(f"D{i}", "K", "g", x), lead(f"D{i}", "A", "g", x + 1),
-            lead(f"RL{i}", "2", "j", x + 1), lead(f"RL{i}", "1", "B+", rail_col(x + 1)),
+            lead(f"D{i}", "K", "g", x + 2), lead(f"D{i}", "A", "g", x + 3),
+            lead(f"RL{i}", "2", "j", x + 3), lead(f"RL{i}", "1", "B+", rail_col(x + 3)),
             lead(f"P{i}", "1", "a", x - 3),        # probe lead from the tank
         ]
-        e_rail = rail_col(x + 2)
-        if e_rail == rail_col(x + 1):
-            e_rail = rail_col(x + 3)
         wires += [
-            {"id": f"W_E{i}", "from": ("a", x + 2), "to": ("T-", e_rail), "colour": "black"},
-            {"id": f"W_C{i}", "from": ("e", x), "to": ("f", x), "colour": "white"},
+            {"id": f"W_E{i}", "from": ("a", x), "to": ("T-", rail_col(x)), "colour": "black"},
+            {"id": f"W_C{i}", "from": ("e", x + 2), "to": ("f", x + 2), "colour": "white"},
         ]
         if i == 4:
             # 12 mm buzzer (7.6 mm pin pitch) beside the LED: collector strip extended by a jumper
-            place += [lead("BZ1", "-", "g", x + 3), lead("BZ1", "+", "g", x + 6)]
+            place += [lead("BZ1", "-", "g", x + 5), lead("BZ1", "+", "g", x + 8)]
             wires += [
-                {"id": "W_BZC", "from": ("i", x), "to": ("i", x + 3), "colour": "white"},
-                {"id": "W_BZ", "from": ("j", x + 6), "to": ("B+", rail_col(x + 6)), "colour": "red"},
+                {"id": "W_BZC", "from": ("i", x + 2), "to": ("i", x + 5), "colour": "white"},
+                {"id": "W_BZ", "from": ("j", x + 8), "to": ("B+", rail_col(x + 8)), "colour": "red"},
             ]
     place += [
         lead("BT1", "+", "T+", 2), lead("BT1", "-", "T-", 2),
-        lead("P0", "1", "T+", 4),
+        lead("RS", "1", "c", 56), lead("RS", "2", "c", 59),
+        lead("P0", "1", "a", 59),
     ]
     wires += [
+        {"id": "W_RS", "from": ("a", 56), "to": ("T+", 56), "colour": "red"},
         {"id": "W_RAILP", "from": ("T+", 62), "to": ("B+", 62), "colour": "red"},
         {"id": "W_RAILN", "from": ("T-", 60), "to": ("B-", 60), "colour": "black"},
     ]

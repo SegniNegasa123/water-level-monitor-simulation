@@ -5,7 +5,8 @@
 * ---- supply: 9 V PP3 battery with internal resistance
 VBT vint 0 DC 9
 RBT vint vcc 1.5
-* ---- water between the common probe (P0 = vcc) and the level probes
+* ---- water between the common probe (P0 = com, fed from vcc through RS) and the level probes
+RS vcc com 330
 * level of the water surface: 1 V = 1 mm
 VLVL lvl 0 PWL(0 0 120 192 140 192 260 0)
 .param sig=0.03 a=0.0005 lexp=0.01
@@ -15,47 +16,47 @@ VLVL lvl 0 PWL(0 0 120 192 140 192 260 0)
 .func wet(h,t) {min(max((h-t)*1e-3,0),lexp)}
 .func touch(h,t) {0.5*(1+tanh((h-t)/0.2))}
 .func gw(h,t) {gleak + touch(h,t)/(rsp(wet(h,t))+rcom+rfoul)}
-BW1 vcc p1 I=V(vcc,p1)*gw(V(lvl),40)
-BW2 vcc p2 I=V(vcc,p2)*gw(V(lvl),90)
-BW3 vcc p3 I=V(vcc,p3)*gw(V(lvl),140)
-BW4 vcc p4 I=V(vcc,p4)*gw(V(lvl),180)
-* ---- stage 1: LOW (red LED)
-RB1 p1 b1 22000
-RPD1 b1 0 47000
+BW1 com p1 I=V(com,p1)*gw(V(lvl),40)
+BW2 com p2 I=V(com,p2)*gw(V(lvl),90)
+BW3 com p3 I=V(com,p3)*gw(V(lvl),140)
+BW4 com p4 I=V(com,p4)*gw(V(lvl),180)
+* ---- stage 1: LOW (green LED)
+RB1 p1 b1 10000
+RPD1 b1 0 100000
 Q1 c1 b1 0 QM1
-RL1 vcc a1 1200
+RL1 vcc a1 330
 D1 a1 c1 DM1
-* ---- stage 2: MEDIUM (yellow LED)
-RB2 p2 b2 22000
-RPD2 b2 0 47000
+* ---- stage 2: MEDIUM (green LED)
+RB2 p2 b2 10000
+RPD2 b2 0 100000
 Q2 c2 b2 0 QM2
-RL2 vcc a2 1200
+RL2 vcc a2 330
 D2 a2 c2 DM2
-* ---- stage 3: HIGH (green LED)
-RB3 p3 b3 22000
-RPD3 b3 0 47000
+* ---- stage 3: HIGH (blue LED)
+RB3 p3 b3 10000
+RPD3 b3 0 100000
 Q3 c3 b3 0 QM3
-RL3 vcc a3 1200
+RL3 vcc a3 330
 D3 a3 c3 DM3
-* ---- stage 4: FULL (blue LED)
-RB4 p4 b4 22000
-RPD4 b4 0 47000
+* ---- stage 4: FULL (green LED)
+RB4 p4 b4 10000
+RPD4 b4 0 100000
 Q4 c4 b4 0 QM4
-RL4 vcc a4 1200
+RL4 vcc a4 330
 D4 a4 c4 DM4
 * ---- active buzzer (equivalent resistive load) across stage 4
 RBZ vcc c4 390
 
-* BC547B, Gummel-Poon DC parameters (Philips/NXP model card)
-.model QM1 NPN(IS=2.39e-14 NF=1.008 ISE=3.545e-15 NE=1.541 BF=294.3 IKF=0.1357 VAF=63.2 NR=1.004 ISC=6.272e-14 NC=1.243 BR=7.946 IKR=0.1144 VAR=25.9 RB=1 RE=0.4683 RC=0.85)
-.model QM2 NPN(IS=2.39e-14 NF=1.008 ISE=3.545e-15 NE=1.541 BF=294.3 IKF=0.1357 VAF=63.2 NR=1.004 ISC=6.272e-14 NC=1.243 BR=7.946 IKR=0.1144 VAR=25.9 RB=1 RE=0.4683 RC=0.85)
-.model QM3 NPN(IS=2.39e-14 NF=1.008 ISE=3.545e-15 NE=1.541 BF=294.3 IKF=0.1357 VAF=63.2 NR=1.004 ISC=6.272e-14 NC=1.243 BR=7.946 IKR=0.1144 VAR=25.9 RB=1 RE=0.4683 RC=0.85)
-.model QM4 NPN(IS=2.39e-14 NF=1.008 ISE=3.545e-15 NE=1.541 BF=294.3 IKF=0.1357 VAF=63.2 NR=1.004 ISC=6.272e-14 NC=1.243 BR=7.946 IKR=0.1144 VAR=25.9 RB=1 RE=0.4683 RC=0.85)
+* 2N3904, Gummel-Poon DC parameters (standard SPICE model card)
+.model QM1 NPN(IS=6.734e-15 NF=1 ISE=6.734e-15 NE=1.259 BF=416.4 IKF=0.06678 VAF=74.03 NR=1 ISC=1e-30 NC=2 BR=0.7371 IKR=1e+06 VAR=1e+06 RB=10 RE=0.001 RC=1)
+.model QM2 NPN(IS=6.734e-15 NF=1 ISE=6.734e-15 NE=1.259 BF=416.4 IKF=0.06678 VAF=74.03 NR=1 ISC=1e-30 NC=2 BR=0.7371 IKR=1e+06 VAR=1e+06 RB=10 RE=0.001 RC=1)
+.model QM3 NPN(IS=6.734e-15 NF=1 ISE=6.734e-15 NE=1.259 BF=416.4 IKF=0.06678 VAF=74.03 NR=1 ISC=1e-30 NC=2 BR=0.7371 IKR=1e+06 VAR=1e+06 RB=10 RE=0.001 RC=1)
+.model QM4 NPN(IS=6.734e-15 NF=1 ISE=6.734e-15 NE=1.259 BF=416.4 IKF=0.06678 VAF=74.03 NR=1 ISC=1e-30 NC=2 BR=0.7371 IKR=1e+06 VAR=1e+06 RB=10 RE=0.001 RC=1)
 * Indicator LEDs, fitted to Vf at 5 mA (see design/circuit.py)
-.model DM1 D(IS=9.306833e-18 N=2.2 RS=4)   ; red
-.model DM2 D(IS=7.571926e-18 N=2.3 RS=4)   ; yellow
-.model DM3 D(IS=2.671373e-17 N=2.5 RS=5)   ; green
-.model DM4 D(IS=8.036417e-19 N=3.2 RS=8)   ; blue
+.model DM1 D(IS=2.671373e-17 N=2.5 RS=5)   ; green
+.model DM2 D(IS=2.671373e-17 N=2.5 RS=5)   ; green
+.model DM3 D(IS=8.036417e-19 N=3.2 RS=8)   ; blue
+.model DM4 D(IS=2.671373e-17 N=2.5 RS=5)   ; green
 
 .temp 27
 .tran 0.05 260 0 0.05

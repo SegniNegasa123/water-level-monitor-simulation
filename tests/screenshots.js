@@ -18,7 +18,7 @@ const scale = +(process.argv[3] || 2);
   await page.waitForTimeout(300);
   // fill from empty: run 150 s of simulated time with the pump on
   // fill test on a static section, so the software 3D renderer does not slow it down
-  await page.evaluate(() => { SIM.state.running = false; SIM.setView("design"); });
+  await page.evaluate(() => { SIM.state.running = false; SIM.setView("analysis"); });
   const states = [];
   for (let k = 0; k < 600; k++) {
     await page.evaluate(() => SIM.step(0.25));

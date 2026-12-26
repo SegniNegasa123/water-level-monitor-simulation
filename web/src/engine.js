@@ -2,7 +2,7 @@
  * Circuit engine for the water-level monitor.
  *
  * Modified nodal analysis with Newton-Raphson iteration, the same device
- * equations as ngspice (Gummel-Poon DC model of the BC547B, Shockley diode
+ * equations as ngspice (Gummel-Poon DC model of the 2N3904, Shockley diode
  * with series resistance for the LEDs, GMIN shunts, junction voltage
  * limiting). Cross-checked against ngspice by tests/test_engine.js.
  *
@@ -98,7 +98,7 @@
       this.cfg = cfg;
       this.vt = cfg.vt;
       this.gmin = cfg.gmin;
-      const names = ["vcc"];
+      const names = ["vcc", "com"];
       for (let i = 1; i <= 4; i++) names.push("p" + i, "b" + i, "c" + i, "a" + i);
       for (let i = 1; i <= 4; i++) names.push("q" + i + "b", "q" + i + "c", "q" + i + "e", "d" + i + "x");
       this.names = names;
@@ -153,10 +153,11 @@
         // battery: Norton equivalent of EMF + internal resistance
         stampG(I.vcc, -1, 1 / p.rbat);
         b[I.vcc] += srcFactor * p.vbat / p.rbat;
+        stampG(I.vcc, I.com, 1 / this.cfg.values.R_COM);
         for (let s = 0; s < 4; s++) {
           const k = s + 1;
           const P = I["p" + k], B = I["b" + k], Cn = I["c" + k], An = I["a" + k];
-          stampG(I.vcc, P, 1 / p.rw[s]);
+          stampG(I.com, P, 1 / p.rw[s]);
           stampG(P, B, 1 / p.rb[s]);
           stampG(B, -1, 1 / p.rpd[s]);
           stampG(I.vcc, An, 1 / p.rled[s]);
@@ -261,7 +262,7 @@
 
     result(p) {
       const v = { vint: p.vbat };
-      for (const nm of ["vcc", "p1", "b1", "c1", "a1", "p2", "b2", "c2", "a2",
+      for (const nm of ["vcc", "com", "p1", "b1", "c1", "a1", "p2", "b2", "c2", "a2",
         "p3", "b3", "c3", "a3", "p4", "b4", "c4", "a4"]) v[nm] = this.x[this.idx[nm]];
       return { v: v, d: this.derive(v, p), iterations: this.iterations };
     }

@@ -120,11 +120,11 @@
     const [kind, n] = k.split(":"), i = +n;
     const st = STAGES[i - 1];
     if (kind === "tank") return `<b>Tank</b><br>level ${S.level.toFixed(1)} mm · ${Math.round(S.level / 2)} %<br>drag up or down to set the level`;
-    if (kind === "probe" && i === 0) return `<b>Common probe P0</b><br>+9 V · bare along the floor<br>total probe current ${fI(d.i_w1 + d.i_w2 + d.i_w3 + d.i_w4)}`;
+    if (kind === "probe" && i === 0) return `<b>Common probe P0</b><br>+9 V through 330 Ω · bare along the floor<br>total probe current ${fI(d.i_w1 + d.i_w2 + d.i_w3 + d.i_w4)}`;
     if (kind === "probe") return `<b>Probe P${i} · ${st.name}</b><br>tip at ${st.tip_mm} mm · ${S.level >= st.tip_mm ? "wet" : "dry"}<br>water path ${fR(rw[i - 1])} · ${fI(d["i_w" + i])}`;
     if (kind === "led") return `<b>D${i} · ${st.colour} LED</b><br>I<sub>LED</sub> ${fI(d["i_led" + i])} · ${d["i_led" + i] >= LED_ON ? "ON" : "OFF"}`;
-    if (kind === "q") return `<b>Q${i} · BC547B</b><br>I<sub>B</sub> ${fI(d["i_b" + i])} · I<sub>C</sub> ${fI(d["i_c" + i])}<br>V<sub>CE</sub> ${fV(d["v_ce" + i])}`;
-    if (kind === "rb" || kind === "rpd") return `<b>${kind === "rb" ? "R<sub>B</sub>" : "R<sub>PD</sub>"}${i} · ${kind === "rb" ? "22 kΩ" : "47 kΩ"}</b><br>${kind === "rb" ? "base resistor" : "base pull-down"}`;
+    if (kind === "q") return `<b>Q${i} · 2N3904</b><br>I<sub>B</sub> ${fI(d["i_b" + i])} · I<sub>C</sub> ${fI(d["i_c" + i])}<br>V<sub>CE</sub> ${fV(d["v_ce" + i])}`;
+    if (kind === "rb" || kind === "rpd") return `<b>${kind === "rb" ? "R<sub>B</sub>" : "R<sub>PD</sub>"}${i} · ${kind === "rb" ? "10 kΩ" : "100 kΩ"}</b><br>${kind === "rb" ? "base resistor" : "base pull-down"}`;
     if (kind === "buzzer") return `<b>BZ1 · active buzzer</b><br>${fV(d.v_bz)} · ${d.v_bz > BZ_ON ? "sounding" : "silent"}`;
     if (kind === "battery") return `<b>BT1 · 9 V PP3</b><br>EMF ${S.vbat.toFixed(1)} V · terminal ${fV(sol.v.vcc)}<br>current ${fI(d.i_bat)}`;
     if (kind === "pump") return `<b>Inlet pump</b><br>${S.pump ? S.qin.toFixed(2) + " L/min" : "off"} · click to toggle`;
@@ -224,7 +224,7 @@
       `<path class="w" d="M${cx - 7} ${y + 5} L${cx + 8} ${y + 15} V${y + 36}"/>` +
       `<path class="cf" d="M${cx + 8} ${y + 15} l-8.5 -1.2 l3.6 -5.4 Z"/>` +
       `<text class="ref" x="${cx + 22}" y="${y + 4}">Q${id}</text>` +
-      `<text class="val" x="${cx + 22}" y="${y + 17}">BC547B</text>`;
+      `<text class="val" x="${cx + 22}" y="${y + 17}">2N3904</text>`;
   }
   function ledH(x1, x2, y, st) {                  // cathode at x1 (left), anode at x2
     const m = (x1 + x2) / 2, k = m - 9, a = m + 9;
@@ -257,12 +257,13 @@
     s += `<rect x="${bx0}" y="${by0}" width="${bx1 - bx0}" height="${by1 - by0}" fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="7 4"/>`;
     s += `<text class="ref" x="${bx0 + 8}" y="${by0 + 16}">TANK</text>`;
     s += `<text class="val" x="${bx0 + 8}" y="${by0 + 29}">water path P0 → Pn</text>`;
-    // COM electrode and lead to +9 V
+    // COM electrode, series resistor RS and lead to +9 V
     s += `<path d="M60 590 H200" stroke="#8b939e" stroke-width="4" stroke-linecap="round"/>`;
     s += `<text class="ref" x="64" y="582">P0</text><text class="val" x="84" y="582">COM</text>`;
-    s += wire("VCC", [[60, 590], [60, 640], [96, 640]]);
-    s += tag(96, 640, "+9V", "r");
-    s += flow("i_com", [[96, 640], [60, 640], [60, 590]]);
+    s += wire("COM", [[60, 590], [60, 640], [72, 640]]);
+    s += resH(72, 152, 640, "RS", "330 Ω", "COM", "VCC");
+    s += tag(152, 640, "+9V", "r");
+    s += flow("i_com", [[152, 640], [60, 640], [60, 590]]);
     // ---- stages
     for (const st of STAGES) {
       const i = st.id, Y = ROW[i];
@@ -276,10 +277,10 @@
       s += flow("i_w" + i, [[200, 590], [163, Y]], "wet");
       // base network
       s += wire(P, [[bx1, Y], [300, Y]]);
-      s += resH(300, 380, Y, "RB" + i, "22 kΩ", P, B);
+      s += resH(300, 380, Y, "RB" + i, "10 kΩ", P, B);
       s += wire(B, [[380, Y], [400, Y]]);
       s += `<circle class="cf" cx="400" cy="${Y}" r="2.6"/>`;
-      s += resV(400, Y, Y + 64, "RPD" + i, "47 kΩ", B, "GND");
+      s += resV(400, Y, Y + 64, "RPD" + i, "100 kΩ", B, "GND");
       s += ground(400, Y + 64);
       s += npn(400, Y, i);
       s += `<rect x="400" y="${Y - 3}" width="7" height="6" fill="transparent"/>`;
@@ -289,7 +290,7 @@
       const yc = Y - 34;
       s += wire(Cn, [[434, yc], [480, yc]]);
       s += ledH(480, 560, yc, st);
-      s += resH(560, 660, yc, "RL" + i, "1.2 kΩ", A, "VCC");
+      s += resH(560, 660, yc, "RL" + i, "330 Ω", A, "VCC");
       s += tag(660, yc, "+9V", "r");
       // flows
       s += flow("i_w" + i, [[bx1, Y], [400, Y]]);
@@ -508,13 +509,14 @@
       s += bbWire(d, WCOL[w.colour]) + end(x1, y1) + end(x2, y2);
     }
     // resistors
+    s += bbResistor(...L["RS.1"], ...L["RS.2"], V.R_COM);
     for (const st of STAGES) {
       const i = st.id;
       s += bbResistor(...L["RB" + i + ".1"], ...L["RB" + i + ".2"], V.R_B);
       s += bbResistor(...L["RPD" + i + ".1"], ...L["RPD" + i + ".2"], V.R_PD);
       s += bbResistor(...L["RL" + i + ".2"], ...L["RL" + i + ".1"], V.R_LED);
     }
-    // transistors (TO-92 from above, flat face toward the viewer: C B E)
+    // transistors (TO-92 from above, flat face toward the viewer: E B C)
     for (const st of STAGES) {
       const [x, y] = L["Q" + st.id + ".B"];
       s += `<path d="M${x - 12.5} ${y + 4} A12.5 12.5 0 0 1 ${x + 12.5} ${y + 4} Z" fill="#26292e" stroke="#111" stroke-width=".6"/>`;
@@ -555,10 +557,10 @@
     const bi = (ohm) => bandIdx(ohm).map((k) => BAND_NAME[k]).join("–") + "–gold";
     s += `<g font-size="10.5" fill="#4b5563" font-family="var(--sans)">
       <text x="250" y="60" font-weight="600" fill="#1b1f24" font-size="11.5">Assembly</text>
-      <text x="250" y="80">Q1–Q4  BC547B, flat face toward you: C · B · E (left to right)</text>
+      <text x="250" y="80">Q1–Q4  2N3904, flat face toward you: E · B · C (left to right)</text>
       <text x="250" y="98">RB1–RB4  ${V.R_B / 1e3} kΩ  ${bi(V.R_B)}</text>
       <text x="250" y="116">RPD1–RPD4  ${V.R_PD / 1e3} kΩ  ${bi(V.R_PD)}</text>
-      <text x="250" y="134">RL1–RL4  ${V.R_LED / 1e3} kΩ  ${bi(V.R_LED)}</text>
+      <text x="250" y="134">RL1–RL4, RS  ${V.R_LED} Ω  ${bi(V.R_LED)}</text>
       <text x="250" y="152">LED long leg (anode) toward the resistor RL</text>
       <text x="250" y="170">Probe leads: <tspan fill="${WIRE.COM}">COM</tspan> · <tspan fill="${WIRE.LOW}">LOW</tspan> · <tspan fill="${WIRE.MEDIUM}">MED</tspan> · <tspan fill="#a8870f">HIGH</tspan> · <tspan fill="${WIRE.FULL}">FULL</tspan></text>
       <text x="250" y="188">Battery-powered only: never connect to mains or the pump</text></g>`;
@@ -571,8 +573,9 @@
     order.forEach(([nm, lead], k) => {
       const [hx, hy] = L[lead], px = BPX[nm];
       const yr = 258 + 6 * k, xv = 650 + 11 * k, yt = 12 + 8 * k;
-      const d = rounded([[hx, hy], [hx, yr], [xv, yr], [xv, yt], [px, yt], [px, BT.holder + 2]], 5);
-      const net = nm === "COM" ? "VCC" : "P" + STAGES.find((q) => q.name === nm).id;
+      const d = nm === "COM" ? rounded([[hx, hy], [hx, 270], [882, 270], [882, 36], [px, 36], [px, BT.holder + 2]], 5)
+        : rounded([[hx, hy], [hx, yr], [xv, yr], [xv, yt], [px, yt], [px, BT.holder + 2]], 5);
+      const net = nm === "COM" ? "COM" : "P" + STAGES.find((q) => q.name === nm).id;
       s += `<path d="${d}" stroke="rgba(0,0,0,.3)" stroke-width="4.2" fill="none" stroke-linecap="round"/>`;
       s += `<path d="${d}" stroke="${WIRE[nm]}" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
       s += `<path d="${d}" stroke="transparent" stroke-width="9" fill="none" data-net="${net}"/>`;
@@ -777,7 +780,7 @@
   }
 
   // ========================================================================
-  //  Analysis and Design sections (static pages built from SPICE results)
+  //  Results section (built from the ngspice results)
   // ========================================================================
   const D = window.DATA || {};
   const R = D.results || {};
@@ -787,46 +790,26 @@
     return `<span class="pill ${state === "ON" ? "on" : "off"}" style="--c:${colour}">${state}</span>`;
   }
   function buildAnalysis() {
-    const checks = R.checks || [], mc = R.monte_carlo || {}, sw = (R.transient || {}).switching || [], eng = D.engine || {};
+    const checks = R.checks || [], mc = R.monte_carlo || {}, sw = (R.transient || {}).switching || [];
     const nPass = checks.filter((c) => c.pass).length;
     const worstSw = sw.length ? Math.max(...sw.map((s) => Math.abs(s.on_mm - s.tip_mm))) : 0;
-    let s = `<div class="hero"><div><h1>Every number on this page comes from <em>ngspice</em></h1>
-      <p>The circuit was simulated with the manufacturer's BC547B transistor model, fitted LED models and a physical model of the water between the probes. The same equations run live in the Simulator and Circuit sections.</p></div>
+    const failed = checks.filter((c) => !c.pass);
+    let s = `<div class="hero"><div><h1>Simulated results</h1><p>ngspice, 9 V supply, component values of the prototype. These are not hardware measurements.</p></div>
       <div class="kpis">
-        <div class="kpi ok"><b>${nPass}<small>/ ${checks.length}</small></b><span>automated checks pass</span></div>
-        <div class="kpi"><b>${(mc.cases || 0).toLocaleString("en-US")}</b><span>Monte Carlo cases, ${mc.n_fail || 0} wrong</span></div>
+        <div class="kpi"><b>${(R.truth_table || []).filter((r) => r.pass).length}<small>/ ${(R.truth_table || []).length}</small></b><span>water conditions correct</span></div>
         <div class="kpi"><b>${worstSw.toFixed(1)}<small>mm</small></b><span>worst switching error</span></div>
-        <div class="kpi"><b>${eng.worst_v ? (eng.worst_v * 1e6).toFixed(0) : "–"}<small>µV</small></b><span>browser engine vs ngspice</span></div>
+        <div class="kpi"><b>${((mc.cases || 0) - (mc.n_fail || 0)).toLocaleString("en-US")}<small>/ ${(mc.cases || 0).toLocaleString("en-US")}</small></b><span>tolerance cases correct</span></div>
+        <div class="kpi"><b>${nPass}<small>/ ${checks.length}</small></b><span>design checks met</span></div>
       </div></div>`;
-    // truth table with water selector
-    s += `<h2>Truth table</h2><p class="lead">The five conditions of the progress report, simulated with three kinds of water. Currents are LED currents at a fresh 9 V battery.</p>
+    s += `<h2>Truth table</h2>
       <div class="panel"><div class="row" style="margin:0 0 10px"><span class="muted">Water</span><div class="seg" id="ttWater">` +
       ["Rain", "Tap", "Borehole"].map((w) => `<button data-w="${w}" class="${w === "Tap" ? "on" : ""}">${w}</button>`).join("") +
       `</div></div><table class="t" id="ttTable"></table></div>`;
-    s += `<h2>Fill and drain</h2><p class="lead">Transient simulation with the water level as an input: the tank fills to 192 mm in two minutes, holds, then drains. Each stage switches exactly once each way.</p>
-      <div class="grid2">${fig("fill_drain_transient", "Water level, LED currents and buzzer voltage against time (ngspice transient).")}
-      <div class="panel"><h4>Switching heights</h4><p>Where each output turns on while filling and off while draining.</p>
-      <table class="t"><thead><tr><th>Stage</th><th class="n">Probe tip</th><th class="n">On at</th><th class="n">Off at</th></tr></thead><tbody>` +
-      sw.map((x) => `<tr><td>${x.stage}</td><td class="n mono">${x.tip_mm} mm</td><td class="n mono">${x.on_mm.toFixed(1)} mm</td><td class="n mono">${x.off_mm.toFixed(1)} mm</td></tr>`).join("") +
-      `</tbody></table></div></div>`;
-    s += `<h2>Margins</h2><p class="lead">Real water gives a few kilohms between the probes, far inside the region where the stages switch fully; a dry probe is open circuit. The indication therefore does not depend on the exact water quality.</p>
-      <div class="grid2">${fig("transfer_characteristic", "LED current and buzzer voltage against the probe resistance, with the ranges of real water shaded.")}
-      ${fig("monte_carlo", `${(mc.boards || 0).toLocaleString("en-US")} simulated boards with real part tolerances, battery 6.5–9.6 V and water 60–900 µS/cm.`)}</div>`;
-    s += `<div class="grid2" style="margin-top:14px">${fig("moisture_leakage", "A condensation film across a dry probe: with the 47 kΩ pull-down a 1 MΩ film leaves the LEDs dark.")}
-      ${fig("battery_discharge", "Indication against battery voltage: correct down to 5.5 V.")}</div>`;
-    // ratings
-    s += `<h2>Component ratings</h2><p class="lead">Worst case: fresh 9.6 V battery, borehole water, tank full.</p><div class="panel">` +
-      Object.entries(R.ratings || {}).map(([k, x]) => `<div class="meter"><span>${esc(k.replace(/ \(.*\)/, ""))}</span><span class="tr"><i style="width:${Math.min(100, 100 * x.value / x.limit).toFixed(1)}%"></i></span><span>${x.value.toFixed(x.value < 10 ? 2 : 1)} / ${x.limit} ${(/\((.*)\)/.exec(k) || [, ""])[1]}</span></div>`).join("") +
-      `</div>`;
-    // design space
-    s += `<h2>Choosing the resistors</h2><p class="lead">Nine combinations of base resistor and pull-down were simulated. The selected pair detects weak water, ignores moisture on the probe holder and keeps the probe current (and corrosion) low.</p>
-      <div class="panel"><table class="t"><thead><tr><th>R<sub>B</sub></th><th>R<sub>PD</sub></th><th class="n">Weakest water detected</th><th class="n">Moisture tolerated</th><th class="n">Probe current</th><th></th></tr></thead><tbody>` +
-      (R.design_space || []).map((x) => `<tr${x.selected ? ' style="background:rgba(79,140,255,.10)"' : ""}><td class="mono">${x.R_B / 1e3} kΩ</td><td class="mono">${x.R_PD / 1e3} kΩ</td><td class="n mono">${x.sigma_min.toFixed(0)} µS/cm</td><td class="n mono">${(x.leak_tolerated_ohm / 1e3).toFixed(0)} kΩ</td><td class="n mono">${x.probe_current_mA.toFixed(2)} mA</td><td>${x.selected ? '<span class="pass">SELECTED</span>' : ""}</td></tr>`).join("") +
+    s += `<h2>Fill, drain and tolerances</h2><div class="grid2">${fig("fill_drain_transient", "Tank fills, holds and drains; each output switches once each way.")}
+      ${fig("monte_carlo", `${(mc.boards || 0).toLocaleString("en-US")} simulated circuits with random part tolerances, supply and water.`)}</div>`;
+    s += `<h2>Limits of the prototype</h2><p class="lead">Checks that the circuit does not meet in simulation.</p><div class="panel"><table class="t"><tbody>` +
+      failed.map((c) => `<tr><td>${esc(c.name)}</td><td class="mono muted">${esc(c.detail || "")}</td><td class="n"><span class="fail">NOT MET</span></td></tr>`).join("") +
       `</tbody></table></div>`;
-    s += `<h2>All checks</h2><div class="panel"><table class="t"><tbody>` +
-      checks.map((c) => `<tr><td>${esc(c.name)}</td><td class="mono muted">${esc(c.detail || "")}</td><td class="n">${c.pass ? '<span class="pass">PASS</span>' : '<span class="fail">FAIL</span>'}</td></tr>`).join("") +
-      `</tbody></table></div>`;
-    s += `<footer class="doc-foot">Reproduce everything with <span class="mono">./run_all.sh</span> (Python, ngspice, Node.js). Click a figure to enlarge it.</footer>`;
     $("analysis").innerHTML = s;
     const tt = (w) => {
       const rows = (R.truth_table || []).filter((r) => r.water === w);
@@ -837,43 +820,6 @@
     };
     tt("Tap");
     $("ttWater").querySelectorAll("button").forEach((b) => { b.onclick = () => { tt(b.dataset.w); $("ttWater").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); }; });
-  }
-  function buildDesign() {
-    const V = CFG.values;
-    const chain = [
-      ["#38bdf8", "Water", "conducts between the common probe (+9 V) and a level probe"],
-      ["#a3adbd", "Probe", `bare 10 mm stainless tip at ${STAGES.map((s) => s.tip_mm).join(", ")} mm`],
-      ["#fbbf24", "Base resistor", `${V.R_B / 1e3} kΩ limits the current; ${V.R_PD / 1e3} kΩ pull-down rejects leakage`],
-      ["#a78bfa", "BC547B", "saturates (V<sub>CE</sub> ≈ 0.05 V) and sinks the LED current"],
-      ["#34d399", "LED + buzzer", `${V.R_LED / 1e3} kΩ sets about 5.7 mA; the FULL stage sounds the buzzer`],
-    ];
-    const rows = CFG.water_presets.map((w) => {
-      const r1 = probeResistance(CFG, 40, 40, w.sigma, 0, CFG.r_leak_dry), r2 = probeResistance(CFG, 50, 40, w.sigma, 0, CFG.r_leak_dry);
-      return `<tr><td>${w.label}</td><td class="n mono">${w.sigma}</td><td class="n mono">${fR(r1)}</td><td class="n mono">${fR(r2)}</td></tr>`;
-    }).join("");
-    const repo = D.repo || "";
-    let s = `<div class="hero"><div><h1>A four-level indicator from <em>four transistors</em></h1>
-      <p>Conductive probes in the tank switch four BC547B stages. Each stage lights one LED as the water rises past its probe, and the FULL stage sounds an active buzzer. Everything runs from an isolated 9 V battery, with no microcontroller.</p></div>
-      <div class="kpis"><div class="kpi"><b>4</b><span>levels: 40 · 90 · 140 · 180 mm</span></div><div class="kpi"><b>9<small>V</small></b><span>PP3 battery</span></div>
-      <div class="kpi"><b>${(V.R_B / 1e3)}<small>kΩ</small></b><span>base resistor</span></div><div class="kpi"><b>${(V.R_PD / 1e3)}<small>kΩ</small></b><span>pull-down</span></div></div></div>`;
-    s += `<h2>Signal path</h2><p class="lead">One stage, from the water to the light. The four stages are identical apart from the probe height and LED colour.</p><div class="flowchain">` +
-      chain.map(([c, a, b]) => `<div><i style="background:${c}"></i><b>${a}</b><span>${b}</span></div>`).join("") + `</div>`;
-    s += `<h2>Design decisions</h2><div class="grid2">
-      <div class="panel"><h4>Base resistor ${V.R_B / 1e3} kΩ</h4><p>10 kΩ detects slightly weaker water but doubles the DC current through the probes, which corrodes them. 47 kΩ starves the FULL stage, whose transistor carries the LED and the buzzer. 22 kΩ works from about 53 µS/cm.</p></div>
-      <div class="panel"><h4>Pull-down ${V.R_PD / 1e3} kΩ (changed from 100 kΩ)</h4><p>With 100 kΩ a moisture film below about 1.4 MΩ on a dry probe lights the LED, so condensation would give a false LOW. 47 kΩ moves the limit to about 650 kΩ.</p></div>
-      <div class="panel"><h4>LED resistor ${V.R_LED / 1e3} kΩ</h4><p>(9 − V<sub>f</sub> − 0.05 V) / 1.2 kΩ gives 4.8 to 5.8 mA: clearly lit and far below the 20 mA rating.</p></div>
-      <div class="panel"><h4>Buzzer on the FULL stage</h4><p>The buzzer is in parallel with the blue LED and RL4. Q4 carries up to 29 mA, under a third of its 100 mA rating.</p></div></div>`;
-    s += `<h2>Water as a circuit element</h2><p class="lead">The water between two probes is modelled as the spreading resistance of each wire electrode, R = ln(2L/a) / (2πσL).</p>
-      <div class="grid2"><div class="panel"><table class="t"><thead><tr><th>Water</th><th class="n">µS/cm</th><th class="n">Tip just touching</th><th class="n">Tip fully wet</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <div class="panel"><h4>Limitations</h4><p><b>Electrolysis.</b> The probes carry DC, and the common probe is the anode that corrodes. Use a thick stainless rod for it, or drive the probes with AC or a push-to-check button in a permanent installation.</p>
-      <p><b>No pump control.</b> The circuit warns a person. It must never be connected to mains or to the pump wiring.</p>
-      <p><b>Discrete levels.</b> Four steps, not a continuous percentage.</p></div></div>`;
-    s += `<h2>Project</h2><div class="grid2"><div class="panel"><h4>Electronic Water-Level Monitoring System for SIT Water Storage Tanks</h4>
-      <p>Department of Electrical Engineering, Group 8, Shaggar Institute of Technology, 2026.<br>Tarik Sisay, Yemsrach Mihret, Girma Damoz, Segni Seyoum, Kenenisa Tamene.</p></div>
-      <div class="panel links"><h4>Documents</h4><p>` + [["Design and simulation report", "docs/design_report.md"], ["Wiring and build sheet", "docs/wiring.md"], ["Bill of materials", "docs/bom.csv"], ["Full simulation results", "docs/simulation_results.md"], ["SPICE netlist", "spice/water_level_monitor.cir"], ["Source code", ""]]
-        .map(([t, p]) => `<a href="${repo}${p ? "/blob/main/" + p : ""}" target="_blank" rel="noopener">${t}</a>`).join("<br>") + `</p></div></div>`;
-    $("design").innerHTML = s;
-    $("bomT").innerHTML = (D.bom || []).map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[3])}</td></tr>`).join("");
   }
   document.addEventListener("click", (e) => {
     const img = e.target.closest && e.target.closest("figure img");
@@ -922,7 +868,7 @@
     $("btnRun").title = S.running ? "Pause (Space)" : "Run (Space)";
     $("btnSound").innerHTML = S.sound ? ICON.snd : ICON.mute;
   }
-  const VIEWS = ["sim", "circuit", "build", "analysis", "design"];
+  const VIEWS = ["sim", "circuit", "build", "analysis"];
   function setView(v) {
     if (!VIEWS.includes(v)) v = "sim";
     S.view = v;
@@ -970,7 +916,7 @@
       if (e.target.tagName === "INPUT") return;
       if (e.code === "Space") { e.preventDefault(); $("btnRun").click(); }
       if (e.key === "r" || e.key === "R") $("btnReset").click();
-      const k = "12345".indexOf(e.key);
+      const k = "1234".indexOf(e.key);
       if (k >= 0) setView(VIEWS[k]);
     });
     syncButtons();
@@ -1009,7 +955,7 @@
   buildPanel();
   buildLegend();
   buildAnalysis();
-  buildDesign();
+  $("bomT").innerHTML = (D.bom || []).map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[3])}</td></tr>`).join("");
   bindControls();
   build3D();
   setView(location.hash.slice(1) || "sim");

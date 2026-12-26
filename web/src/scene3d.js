@@ -1,6 +1,6 @@
 /*
  * 3D bench scene: acrylic tank with probes, inlet pump, outlet valve, the
- * indicator board (BC547 stages, LEDs, buzzer) and the 9 V battery.
+ * indicator board (2N3904 stages, LEDs, buzzer) and the 9 V battery.
  * Units are millimetres; y is up; the tank floor is at y = 0.
  * Bundled with esbuild into an IIFE (global Scene3D).
  */
@@ -331,7 +331,7 @@ export function create(host, cfg, opts = {}) {
     resistor(x - 14, BZ - 14, V.R_B, "z").userData.key = "rb:" + st.id;
     resistor(x + 14, BZ - 30, V.R_LED, "z");
     const rpd = resistor(x + 6, BZ + 22, V.R_PD, "z");
-    // BC547 (TO-92)
+    // 2N3904 (TO-92)
     const q = mesh(new THREE.CylinderGeometry(3, 3, 6, 24, 1, false, 0, Math.PI), M.black, x, TOP + 6.5, BZ + 4);
     q.rotation.y = Math.PI / 2;
     q.userData.key = "q:" + st.id;
@@ -375,6 +375,7 @@ export function create(host, cfg, opts = {}) {
     scene.add(mesh(new THREE.BoxGeometry(7, 8, 7), M.black, HX, TOP + 4, z));
     headerPts[k] = new THREE.Vector3(HX, TOP + 8, z);
   }
+  resistor(HX, BZ - 50, V.R_COM, "z");                         // series resistor of the common probe
   // wires from the probe holder to the header
   for (let k = 0; k <= 4; k++) {
     const px = PROBE_X[k], h = headerPts[k];

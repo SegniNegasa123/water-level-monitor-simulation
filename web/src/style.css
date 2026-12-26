@@ -214,8 +214,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .hero p { margin: 0; color: var(--text-2); font-size: 14px; max-width: 560px; }
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .kpi { padding: 14px 16px; border-radius: 12px; background: var(--card-solid); border: 1px solid var(--line); }
-.kpi b { display: block; font: 600 22px var(--mono); letter-spacing: -.5px; color: #fff; }
-.kpi b small { font-size: 13px; color: var(--text-3); font-weight: 400; margin-left: 2px; }
+.kpi b { display: block; font: 600 20px var(--mono); letter-spacing: -.5px; color: #fff; white-space: nowrap; }
+.kpi b small { font-size: 11.5px; color: var(--text-3); font-weight: 400; margin-left: 2px; }
 .kpi span { font-size: 11.5px; color: var(--text-2); }
 .kpi.ok b { color: var(--ok); }
 .doc h2 { margin: 34px 0 6px; font-size: 18px; letter-spacing: -.2px; }

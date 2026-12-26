@@ -1,70 +1,57 @@
-# Water-Level Monitoring System
+# Water-Level Monitor
 
 **Live simulator: <https://segninegasa123.github.io/water-level-monitor-simulation/>**
 
-Department of Electrical Engineering, Shaggar Institute of Technology, Group 8, 2026.
-
-Four-level water indicator using 2N3904 transistor switches, four green LEDs, active buzzer, and 9V battery.
-No microcontroller required. 3D visualization with live circuit simulation.
+Four-level conductive-probe water-level indicator for storage tanks: four 2N3904 transistor switches, four LEDs
+and an active buzzer, with no microcontroller. Electronics project, Department of Electrical Engineering,
+Shaggar Institute of Technology, Group 8, 2026.
 
 ![3D simulator](docs/figures/simulator_3d.png)
 
-## Simulator
-
-Open the live link or `web/index.html` in any browser (works offline).
-
-| Tab | Content |
+| Section | What it shows |
 |---|---|
-| **Simulator** | 3D tank visualization with water level control, circuit operating points, and indicator panel. Drag to set level, click for readings. |
-| **Circuit** | Live schematic with component values and node voltages. |
-| **Breadboard** | 830-point layout with wiring guide and bill of materials. |
-| **Design** | Circuit operation and component specifications. |
+| **Simulator** | 3D tank, probes, pump, valve and indicator board with live readings |
+| **Circuit** | Live schematic with node voltages and currents |
+| **Breadboard** | Reference breadboard layout and parts list |
+| **Results** | Truth table, fill and drain cycle, tolerances and the limits of the design |
 
-Space = pause, R = reset
+Open the live link, or open `web/index.html` in any browser (one file, works offline).
 
-## Specifications
+## Component values
 
-| Component | Value | Purpose |
-|---|---|---|
-| Q1-Q4 | 2N3904 | Transistor switch (each stage) |
-| RB1-RB4 | 47 kΩ | Base current limiting |
-| RPD1-RPD4 | 100 kΩ | Pull-down to ground |
-| RL1-RL4 | 1.2 kΩ | LED current limiting (~5.8mA per LED) |
-| LED1-LED4 | Green 5mm | Level indicators |
-| BZ1 | 9V Buzzer | Full-level alarm |
-| Battery | 9V PP3 | Power supply |
-
-**Operating Range:** 9V down to 6V  
-**LED Current:** 5-6 mA per stage  
-**Response Time:** <50ms  
-**Water Conductivity:** 300+ µS/cm (tap water)
-
-Full details: [design and simulation report](docs/design_report.md), [simulation results](docs/simulation_results.md),
-[wiring and build sheet](docs/wiring.md), [bill of materials](docs/bom.csv).
-
-## Project Files
-
-| Path | Content |
+| Part | Value |
 |---|---|
-| `design/circuit.py` | Circuit design and component values |
-| `web/src/engine.js` | Circuit solver |
-| `web/src/scene3d.js` | 3D visualization |
-| `web/index.html` | Live simulator |
-| `docs/` | Documentation and schematics |
+| Q1-Q4 | 2N3904 (flat face toward you: E, B, C) |
+| RB1-RB4 | 10 kΩ |
+| RPD1-RPD4 | 100 kΩ |
+| RL1-RL4 | 330 Ω |
+| RS (common probe) | 330 Ω |
+| D1, D2, D4 / D3 | green / blue |
+| BZ1 | active buzzer |
+
+## Results
+
+All results are simulated in ngspice with a 9 V supply; they are not measurements on the prototype.
+
+* 15 of 15 water conditions correct (rain, tap and borehole water at five levels)
+* each stage switches within 0.4 mm of its probe tip
+* 4,999 of 5,000 random tolerance cases correct
+* 15 of 21 design checks met. The main limits: the LEDs run at about 20 mA, their usual maximum, and a 1 MΩ
+  moisture film can make them glow. See the [design report](docs/design_report.md).
+
+More: [simulation results](docs/simulation_results.md), [wiring](docs/wiring.md), [parts list](docs/bom.csv).
 
 ## Build
 
+Requires Python 3 (numpy, matplotlib), ngspice and Node.js. Playwright with Chromium is optional.
+
 ```bash
 npm ci
+```
+
+```bash
 ./run_all.sh
 ```
 
-Builds simulator and runs verification checks.
-
-## Publish
-
-```bash
-scripts/publish.sh
-```
-
-Updates live page via GitHub Pages.
+`design/circuit.py` is the single source for the netlists, simulator, parts list and wiring sheet.
+`scripts/publish.sh` publishes `web/index.html` to GitHub Pages.
